@@ -400,7 +400,9 @@
   .res-top .big { font-size: 18px; font-weight: 800; color: var(--neon); }
   .res-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; }
   .res-gone { margin-top: 10px; font-size: 13px; color: #ffd166; overflow-wrap: anywhere; }
-  .cm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .cm-btns { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .cm-btns .b-keep { background: transparent; color: #dfe9df; border: 2px solid #3a4a3a !important; }
+  .cm-btns .b-keep:hover { background: rgba(255,255,255,.06); }
   .cm-btns button { border: 0; border-radius: 12px; padding: 18px; font: inherit; font-weight: 800; letter-spacing: 1px; cursor: pointer; }
   .cm-btns .b-cancel { background: #2a2f2a; color: #fff; grid-column: auto !important; }
   .cm-btns .b-go { grid-column: auto !important; }
@@ -624,6 +626,7 @@
     <div class="after" id="cmResult"></div>
     <div class="cm-btns">
       <button class="b-go" id="cmGo" type="button">MERGE</button>
+      <button class="b-keep" id="cmKeep" type="button" title="Not a duplicate — keep both and mark this group reviewed">NOT A DUPLICATE</button>
       <button class="b-cancel" id="cmCancel" type="button">CANCEL</button>
     </div>
   </div>
@@ -1265,6 +1268,11 @@ function openMerge(groupKey) {
   const g = groups().find((x) => x.key === groupKey);
   if (!g) return;
   mw = { view, groupKey, mainId: rowId(view, g.rows[0]) };   // default main = most cards
+  if (g.rows.length === 2) {   // a pair: go straight to the merge pop-up
+    renderMergeCore();
+    const c = (mw.cands || []).find((x) => rowId(view, x.r) === rowId(view, g.rows[1]));
+    if (c && !c.blocked && !queuedEntry(view, rowId(view, c.r), mw.mainId)) { mw.direct = true; askMerge(rowId(view, c.r)); return; }
+  }
   $('mwOverlay').classList.add('open');
   renderMerge();
 }
@@ -1439,6 +1447,7 @@ function confirmMerge(into) {
   $('confirm').classList.remove('open');
   if (into === 'right') mw.mainId = rowId(v, keep);   // the right one is now the main
   toast(`Queued: ${rowName(v, gone)} → ${rowName(v, keep)}`);
+  if (mw.direct) { mw = null; render(); return; }
   renderMerge();
 }
 
@@ -1564,7 +1573,8 @@ $('mwClose').onclick = () => { $('mwOverlay').classList.remove('open'); showView
 $('mwMainPick').onchange = (e) => { mw.mainId = e.target.value; renderMerge(); };
 $('mwKeep').onclick = () => { store(mergedKey(mw.groupKey), '1'); $('mwOverlay').classList.remove('open'); render(); toast('Marked as reviewed — kept'); };
 $('mwAdmin').addEventListener('click', (e) => { if (isDemo()) { e.preventDefault(); toast('Demo link — real data opens the main in admin'); } });
-$('cmCancel').onclick = () => $('confirm').classList.remove('open');
+$('cmCancel').onclick = () => { $('confirm').classList.remove('open'); if (mw && mw.direct) mw = null; };
+$('cmKeep').onclick = () => { store(mergedKey(mw.groupKey), '1'); $('confirm').classList.remove('open'); $('mwOverlay').classList.remove('open'); mw = null; render(); toast('Marked as reviewed — kept both'); };
 [['cmPickL', 'left'], ['cmPickR', 'right']].forEach(([id, side]) => {
   $(id).addEventListener('click', (e) => { if (e.target.closest('img.thumb, a')) return; pending.into = side; renderResult(); });
   $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pending.into = side; renderResult(); } });
