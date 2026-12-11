@@ -37,7 +37,7 @@ WITH sets_t AS (
     AND NULLIF(TRIM(s.name), '') IS NOT NULL
     [[AND REPLACE(LOWER(s.sport), '_', ' ') ILIKE '%' || REPLACE(LOWER({{category}}), '_', ' ') || '%']]
     [[AND s.name   ILIKE '%' || REPLACE(TRIM({{set_contains}}), ' ', '%') || '%']]
-    [[AND s.set_id ILIKE '%' || {{set_id}}       || '%']]
+    [[AND s.set_id ILIKE '%' || REPLACE(TRIM({{set_id}}), ' ', '%') || '%']]
     [[AND s.year::text = {{year}}]]
 ),
 cc AS (              -- cards per set

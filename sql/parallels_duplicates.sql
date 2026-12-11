@@ -108,7 +108,7 @@ pars AS (
     [[AND LOWER(TRIM(s.set_name)) IN (
           SELECT LOWER(TRIM(x.value)) FROM TABLE(SPLIT_TO_TABLE({{sets}}, ',')) x)]]
     [[AND LOWER(s.set_name)    ILIKE '%' || REPLACE(TRIM(LOWER({{set_contains}})), ' ', '%')    || '%']]
-    [[AND s.set_code           ILIKE '%' || {{set_id}}                 || '%']]
+    [[AND s.set_code           ILIKE '%' || REPLACE(TRIM({{set_id}}), ' ', '%') || '%']]
     [[AND LOWER(ii.insert_name) ILIKE '%' || REPLACE(TRIM(LOWER({{insert_contains}})), ' ', '%') || '%']]
     [[AND ii.insert_code ILIKE '%' || {{insert_id}} || '%']]   -- Insert ID code (e.g. MEGen)
     [[AND p.parallel_id IN (SELECT parallel_id FROM APP_PROD.ADMIN.CARDS

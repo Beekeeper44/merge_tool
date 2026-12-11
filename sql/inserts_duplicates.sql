@@ -61,7 +61,7 @@ base AS (
     [[AND LOWER(TRIM(c.set_name)) IN (
           SELECT LOWER(TRIM(s.value)) FROM TABLE(SPLIT_TO_TABLE({{sets}}, ',')) s)]]
     [[AND LOWER(c.set_name) ILIKE '%' || REPLACE(TRIM(LOWER({{set_contains}})), ' ', '%') || '%']]
-    [[AND c.set_id IN (SELECT id FROM APP_PROD.ADMIN.SETS WHERE set_id ILIKE '%' || {{set_id}} || '%')]]
+    [[AND c.set_id IN (SELECT id FROM APP_PROD.ADMIN.SETS WHERE set_id ILIKE '%' || REPLACE(TRIM({{set_id}}), ' ', '%') || '%')]]
     [[AND c.subset_id IN (SELECT o:ID::string FROM (SELECT OBJECT_CONSTRUCT(*) AS o FROM APP_PROD.ADMIN.SUBSETS)
                           WHERE COALESCE(o:SUBSET_ID, o:INSERT_ID, o:CODE)::string ILIKE '%' || {{insert_id}} || '%')]]   -- Insert ID code (e.g. MEGen)
 ),

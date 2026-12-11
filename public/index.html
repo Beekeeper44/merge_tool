@@ -326,7 +326,12 @@
   .pnm small, .small, .cap, .chip, .score { font-size: 12px !important; }
   .id { color: #d2e9d6 !important; }
   input::placeholder { color: #6f9c78 !important; }
-  .group table td:last-child, .group table th:last-child { white-space: nowrap; }
+  .group table td:last-child, .group table th:last-child { white-space: nowrap; text-align: right; }
+  table.gt { table-layout: fixed; min-width: 1100px; }
+  .gt-wrap { overflow-x: auto; }
+  table.gt th, table.gt td { vertical-align: middle; overflow-wrap: break-word; padding-right: 16px; white-space: normal; }
+  table.gt td:last-child, table.gt th { white-space: nowrap !important; }
+  table.gt td.name { overflow-wrap: normal; }
   .lnk-set label { display:flex; flex-direction:column; gap:4px; margin-top:10px; font-size:13px; }
 </style>
 </head>
@@ -756,9 +761,10 @@ const FILTER_FIELDS = {
   category: 'CATEGORY', set_contains: 'SET_NAME', set_id: 'SET_ID', year: 'YEAR', insert_id: 'INSERT_ID',
   player_name: 'PLAYER_NAME', insert_contains: 'INSERT_NAME', parallel_contains: 'PARALLEL_NAME',
 };
-const norm = (v) => String(v ?? '').toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+const season = (v) => String(v ?? '').replace(/\b((?:19|20)\d{2})\s*[-\/]\s*(?:19|20)?(\d{2})\b/g, '$1-$2');   // 2018-2019 / 2018/19 -> 2018-19
+const norm = (v) => season(v).toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
 // "Silver Prizm" / "lebron james": every word typed must appear (case, dots, extra spaces ignored)
-const words = (v) => String(v ?? '').toLowerCase().replace(/[.']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const words = (v) => season(v).toLowerCase().replace(/[.']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const wordsMatch = (field, q) => { const f = ' ' + words(field) + ' '; return words(q).split(' ').filter(Boolean).every((w) => f.includes(' ' + w)); };
 
 function demoRows(v, filters) { return narrowRows(DEMO_ROWS[v].map((r) => ({ ...r })), filters); }
@@ -775,6 +781,9 @@ function narrowRows(rows, filters) {
     } else if (key === 'insert_contains' || key === 'parallel_contains' || key === 'player_name' || key === 'set_contains') {
       const keep = new Set(rows.filter((r) => wordsMatch(r[FILTER_FIELDS[key]], val)).map((r) => r.GROUP_KEY));
       rows = rows.filter((r) => keep.has(r.GROUP_KEY));
+    } else if (key === 'set_id' || key === 'insert_id') {
+      const qc = norm(val).replace(/[^a-z0-9]/g, '');
+      rows = rows.filter((r) => { const f = norm(r[FILTER_FIELDS[key]]); return f.includes(q) || f.replace(/[^a-z0-9]/g, '').includes(qc); });
     } else if (FILTER_FIELDS[key]) {
       rows = rows.filter((r) => norm(r[FILTER_FIELDS[key]]).includes(q));
     }
@@ -837,7 +846,7 @@ async function search(e) {
   finally { btn.disabled = false; btn.textContent = 'SEARCH'; updateBadges(); }
 }
 
-const adminLinks = (r) => `${r.CARD_URL ? `<a href="${esc(r.CARD_URL)}" target="_blank" rel="noopener">Open card ↗</a>` : ''}${r.FIND_MERGE_URL ? ` · <a href="${esc(r.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge in admin ↗</a>` : ''}`;
+const adminLinks = (r) => [r.CARD_URL ? `<a href="${esc(r.CARD_URL)}" target="_blank" rel="noopener">Open card ↗</a>` : '', r.FIND_MERGE_URL ? `<a href="${esc(r.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge ↗</a>` : ''].filter(Boolean).join(' · ');
 const prettyCat = (c) => String(c || '').replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());   // one_piece -> One Piece
 function groups() { return groupsFor(view); }
 function groupsFor(v) {
@@ -880,13 +889,22 @@ function render() {
     const m = isMerged(g.key);
     const body = g.rows.map((r, i) => `
       <tr>
-        <td class="name"><span style="display:inline-flex;gap:10px;align-items:center">${thumbHtml(r)}<span>${esc(r[cfg.nameField] || '(blank)')}${i === 0 ? '<span class="keep">KEEP</span>' : ''}${view === 'players' || view === 'parallels' ? tcgBadges(r) : ''}</span></span></td>
+        <td class="name"><span style="display:inline-flex;gap:10px;align-items:center">${thumbHtml(r)}<span>${esc(r[cfg.nameField] || '(blank)')}${i === 0 && g.rows.length > 1 ? '<span class="keep">KEEP</span>' : ''}${view === 'players' || view === 'parallels' ? tcgBadges(r) : ''}</span></span></td>
         ${cfg.extra.map(([f]) => `<td>${esc(f === 'BRAND' || f === 'CATEGORY' ? prettyCat(r[f]) || '—' : (r[f] ?? '—'))}</td>`).join('')}
         <td class="num">${Number(r.CARD_COUNT || 0).toLocaleString()}</td>
         <td><span class="id" data-copy="${esc(r[cfg.idField])}" title="Click to copy">${esc(r[cfg.idField])}</span></td>
         <td>${esc(r.ALL_8AC || r.SAMPLE_8AC || '')}</td>
         <td>${adminLinks(r)}</td>
       </tr>`).join('');
+    const COLW = { SET_ID: 130, LABEL_SET_NAME: 170, YEAR: 70, BRAND: 95, PARALLEL_TOTAL: 70, INSERT_ID: 95, SET_NUMBER: 75, INSERT_NAME: 130, PARALLEL_LABEL_NAME: 150 };
+    const nExtra = cfg.extra.length;
+    const table = `<div class="gt-wrap"><table class="gt"><colgroup><col style="width:210px">${cfg.extra.map(([f]) => `<col style="width:${COLW[f] || 120}px">`).join('')}<col style="width:75px"><col style="width:${view === 'sets' ? 150 : 160}px"><col style="width:110px"><col style="width:230px"></colgroup>
+          <thead><tr>
+            <th>${cfg.label}</th>${cfg.extra.map(([, l]) => `<th>${l}</th>`).join('')}
+            <th class="num">Cards</th><th>${cfg.idLabel}</th><th>8AC</th><th></th>
+          </tr></thead>
+          <tbody>${body}</tbody>
+        </table></div>`;
     if (g.rows.length === 1) {
       const r = g.rows[0];
       return `
@@ -898,11 +916,7 @@ function render() {
           <div class="spacer"></div>
           ${view === 'sets' ? `<button class="btn primary small" data-plan="${esc(g.key)}">CHECK INSIDE THIS SET →</button>` : ''}
         </div>
-        <table><tbody><tr>
-          <td class="name"><span style="display:inline-flex;gap:10px;align-items:center">${thumbHtml(r)}<span>${esc(r[cfg.nameField] || '(blank)')}</span></span></td>
-          ${cfg.extra.map(([f]) => `<td>${esc(r[f] ?? '—')}</td>`).join('')}
-          <td>${adminLinks(r)}</td>
-        </tr></tbody></table>
+        ${table}
       </div>`;
     }
     return `
@@ -916,13 +930,7 @@ function render() {
           <button class="btn purple small" data-open="${esc(g.key)}">FIND MERGE</button>
           <button class="btn small${m ? ' is-merged' : ''}" data-merge="${esc(g.key)}" title="${m ? 'Merged — click to undo' : 'Mark as merged'}">${m ? 'MERGED ✓' : 'MARK MERGED'}</button>
         </div>
-        <table>
-          <thead><tr>
-            <th>${cfg.label}</th>${cfg.extra.map(([, l]) => `<th>${l}</th>`).join('')}
-            <th class="num">Cards</th><th>${cfg.idLabel}</th><th>8AC</th><th></th>
-          </tr></thead>
-          <tbody>${body}</tbody>
-        </table>
+        ${table}
       </div>`;
   }).join('') + (shown.length > 500 ? `<div class="msg">Showing the top 500 of ${shown.length.toLocaleString()} groups — narrow your filters or export CSV.</div>` : '');
 }
@@ -1232,9 +1240,14 @@ function ensureRelated(main) {
     if (st.relatedCode === tag) return;
     st.relatedCode = tag; st.filters = filters; st.searched = true; st.na = false; st.error = null;
     if (isDemo()) { st.rows = demoRows(v, filters); return; }
+    if (st.allRows) { st.rows = narrowRows(st.allRows.map((r) => ({ ...r })), filters); return; }   // already loaded: no wait
     st.loading = true; st.rows = [];
     fetchRows(v, filters).then((rows) => { st.rows = rows; }).catch((e) => { st.error = e.message; })
-      .finally(() => { st.loading = false; updateBadges(); if (mw && mw.view === 'sets' && $('mwOverlay').classList.contains('open')) renderRelated(); });
+      .finally(() => {
+        st.loading = false; updateBadges();
+        if (mw && mw.view === 'sets' && $('mwOverlay').classList.contains('open')) renderRelated();
+        if (plan && $('planOverlay').classList.contains('open')) { buildPlanRows(); renderPlan(); }   // was stuck on "Loading…"
+      });
   });
   updateBadges();
 }
@@ -1568,7 +1581,11 @@ $('planExport').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   a.download = `merge-plan-${(plan.setMain.SET_ID || 'set').replace(/\s+/g, '-')}.csv`; a.click();
 };
-$('planClose').onclick = () => { $('planOverlay').classList.remove('open'); showView(view); };
+function restoreFullLists() {   // after a merge plan, tabs go back to the full list
+  ['inserts', 'players', 'parallels'].forEach((v) => { const st = state[v]; if (st.allRows && st.relatedCode) Object.assign(st, { rows: st.allRows.map((r) => ({ ...r })), filters: {}, relatedCode: null }); });
+  updateBadges();
+}
+$('planClose').onclick = () => { $('planOverlay').classList.remove('open'); restoreFullLists(); showView(view); };
 
 // hover zoom + click pop-up (works for every thumbnail in the app)
 document.addEventListener('mouseover', (e) => {
@@ -1872,7 +1889,7 @@ async function loadAllLive() {
   $('results').innerHTML = '<div class="msg">Loading every possible duplicate from Metabase — sets, inserts, players, parallels…</div>';
   await Promise.all(views.map(async (v) => {
     const st = state[v];
-    try { st.rows = await fetchRows(v, {}); } catch (err) { st.error = err.message; }
+    try { st.rows = await fetchRows(v, {}); st.allRows = st.rows.slice(); } catch (err) { st.error = err.message; st.allRows = null; }
     st.searched = true; st.loading = false;
     if (isDemo()) return;
     updateBadges();
