@@ -58,3 +58,17 @@ marked MANUAL / OVERRIDE in the plan and the queue. Add a Text variable "include
 ## Metabase questions (live)
 Sets 49567 · Inserts 49568 · Players 49569 · Parallels 49570 on https://arena-club.metabaseapp.com
 These are built in as defaults; only METABASE_API_KEY (and SUPER_ADMIN_PIN) must be set in Vercel.
+
+
+## Run merges in admin (optional, super admin)
+The Merge queue has **PREVIEW ADMIN CALLS** and **RUN IN ADMIN** (super admin only, live data only).
+Parallels are built in — the same two calls admin makes (Merge, then Confirm):
+1. `PATCH https://admin-api.arenaclub.com/parallels/{intoId}` `{"suggestedMergeId":"{fromId}"}`
+2. `POST https://admin-api.arenaclub.com/v2/parallels/merge` `{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt","finishedAt"}` → duplicate becomes `archived`.
+Sets / inserts / players: set `MERGE_<LEVEL>_URL/_METHOD/_BODY` (and `_URL2/_METHOD2/_BODY2` for a confirm step). Placeholders: `{fromId}` `{intoId}` `{startedAt}` `{finishedAt}`.
+It needs an admin login on the server, plus the request for the other levels:
+- `ADMIN_API_TOKEN` — admin API token (or `ADMIN_API_COOKIE` = the Cookie header from an admin-api request, for a short test; it expires) (sent as `ADMIN_API_AUTH_HEADER: ADMIN_API_AUTH_PREFIX + token`, default `Authorization: Bearer …`)
+- `MERGE_SETS_URL`, `MERGE_INSERTS_URL`, `MERGE_PLAYERS_URL`, `MERGE_PARALLELS_URL` — URL template; `{fromId}` = duplicate (goes away), `{intoId}` = main (kept)
+- optional `MERGE_<LEVEL>_METHOD` (default POST) and `MERGE_<LEVEL>_BODY` (default `{"fromId":"{fromId}","intoId":"{intoId}"}`)
+Get the exact URL/method/body from admin: Find Merge → DevTools Network → click Merge → Copy as cURL.
+Runs in order set → inserts → players → parallels and stops at the first failure. Each queue row shows DONE · admin API or FAILED with the reason.

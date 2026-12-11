@@ -333,6 +333,8 @@
   table.gt td:last-child, table.gt th { white-space: nowrap !important; }
   table.gt td.name { overflow-wrap: normal; }
   .lnk-set label { display:flex; flex-direction:column; gap:4px; margin-top:10px; font-size:13px; }
+  body:not(.is-super) .super-only { display: none !important; }
+  .status-failed td { background: rgba(255,77,109,.08); }
 </style>
 </head>
 <body>
@@ -449,6 +451,8 @@
     <div class="mw-head">
       <h2>MERGE QUEUE</h2>
       <div class="spacer"></div>
+      <button class="btn small super-only" id="qPreview" type="button" style="background:#ffd166 !important;border-color:#ffd166 !important;color:#000 !important;font-weight:800" title="Checks every queued merge against admin and shows the exact calls — changes nothing">DRY RUN</button>
+      <button class="btn small super-only" id="qRun" type="button" style="background:#ff4d6d !important;border-color:#ff4d6d !important;color:#000 !important;font-weight:800">RUN IN ADMIN</button>
       <button class="btn ghost small" id="qExport" type="button">EXPORT CSV</button>
       <button class="btn ghost small" id="qClearDone" type="button">CLEAR DONE</button>
       <button class="btn ghost small" id="qClose" type="button">CLOSE ✕</button>
@@ -471,6 +475,7 @@
       <b id="planCount">0 selected</b><span class="muted" id="planSummary"></span><span class="bad" id="planBlocked"></span>
       <div class="spacer" style="flex:1"></div>
       <button class="btn ghost" id="planExport" type="button">EXPORT PLAN</button>
+      <button class="btn super-only" id="planDry" type="button" style="background:#ffd166 !important;border-color:#ffd166 !important;color:#000 !important;font-weight:800" title="Check the selected merges against admin — changes nothing">DRY RUN</button>
       <button class="btn purple" id="planQueue" type="button">REVIEW &amp; QUEUE →</button>
     </div>
   </div>
@@ -480,11 +485,24 @@
   <div class="box">
     <h3>QUEUE <span id="pcN">0</span> MERGES?</h3>
     <div id="pcList" class="note" style="line-height:1.8"></div>
-    <div class="note" style="margin-top:10px">Runs top-down: set → inserts → players → parallels. Type <b id="pcCode"></b> to confirm.</div>
+    <div class="note" style="margin-top:10px"><span id="pcOrder">Runs top-down: set → inserts → players → parallels.</span> Type <b id="pcCode"></b> to confirm.</div>
     <input type="text" id="pcInput" style="width:100%;margin-top:8px" placeholder="Type the Set ID" autocomplete="off" />
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button class="btn ghost" id="pcCancel" type="button">CANCEL</button>
       <button class="btn purple" id="pcOk" type="button" disabled>QUEUE MERGES</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm" id="runBox">
+  <div class="box" style="max-width:640px">
+    <h3 id="runTitle">RUN IN ADMIN</h3>
+    <div id="runBody" class="note" style="line-height:1.7;max-height:50vh;overflow:auto"></div>
+    <div id="runConfirm" style="margin-top:10px"><div class="note">This changes live admin data and can't be undone here. Type <b>RUN</b> to confirm.</div>
+      <input type="text" id="runInput" style="width:100%;margin-top:8px" autocomplete="off" /></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn ghost" id="runCancel" type="button">CLOSE</button>
+      <button class="btn" id="runOk" type="button" disabled style="background:#ff4d6d !important;border-color:#ff4d6d !important;color:#000 !important">RUN MERGES</button>
     </div>
   </div>
 </div>
@@ -1299,7 +1317,7 @@ function renderQueue() {
   if (!q.length) { $('qBody').innerHTML = '<div class="msg">No merges queued yet. Open a group with FIND MERGE and press MERGE on a duplicate.</div>'; return; }
   $('qBody').innerHTML = `<table>
     <thead><tr><th>Type</th><th>Where</th><th>Duplicate (goes away)</th><th></th><th>Main (kept)</th><th class="num">Cards moving</th><th>Queued</th><th>Status</th><th></th></tr></thead>
-    <tbody>${q.map((x) => `<tr class="${x.status === 'done' ? 'status-done' : ''}">
+    <tbody>${q.map((x) => `<tr class="${x.status === 'done' ? 'status-done' : x.status === 'failed' ? 'status-failed' : ''}">
       <td>${esc(x.typeLabel)}${x.demo ? ' <span class="chip warn">demo</span>' : ''}${x.manual ? '<span class="man">MANUAL</span>' : ''}${x.override ? `<span class="ovr" title="${esc(x.note || '')}">OVERRIDE</span>` : ''}</td>
       <td style="white-space:normal">${esc(x.scope)}</td>
       <td><b>${esc(x.fromName)}</b><br><span class="id" data-copy="${esc(x.fromId)}">${esc(x.fromId)}</span></td>
@@ -1307,7 +1325,7 @@ function renderQueue() {
       <td><b>${esc(x.intoName)}</b><br><span class="id" data-copy="${esc(x.intoId)}">${esc(x.intoId)}</span></td>
       <td class="num">${x.fromCards.toLocaleString()}</td>
       <td>${new Date(x.at).toLocaleString()}</td>
-      <td>${x.status === 'done' ? 'DONE' : 'QUEUED'}</td>
+      <td>${x.status === 'done' ? (x.viaApi ? 'MERGED IN ADMIN ✓' : 'DONE') : x.status === 'failed' ? `<span style="color:var(--bad)" title="${esc(x.error || '')}">FAILED</span><br><span class="small" style="white-space:normal">${esc((x.error || '').slice(0, 120))}</span>` : 'QUEUED'}</td>
       <td>${x.adminUrl ? `<a href="${esc(x.adminUrl)}" target="_blank" rel="noopener">Admin ↗</a> · ` : ''}
           <button class="btn ${x.status === 'done' ? 'ghost ' : ''}small" data-done="${esc(x.qid)}">${x.status === 'done' ? 'REOPEN' : 'MARK DONE'}</button>
           <button class="btn ghost small" data-unqueue="${esc(x.qid)}">REMOVE</button></td>
@@ -1339,6 +1357,58 @@ $('queueBtn').onclick = () => { renderQueue(); $('qOverlay').classList.add('open
 $('qClose').onclick = () => { $('qOverlay').classList.remove('open'); setSeg('segFind'); };
 $('segFind').onclick = () => { $('qOverlay').classList.remove('open'); setSeg('segFind'); };
 $('qExport').onclick = exportQueue;
+// ---- Send queued merges to the admin API (super admin, live data only) ----
+const RUN_ORDER = { sets: 0, inserts: 1, players: 2, parallels: 3 };
+function runnable() { return loadQueue().filter((x) => x.status !== 'done' && !x.demo).sort((a, b) => RUN_ORDER[a.type] - RUN_ORDER[b.type] || (a.order || 0) - (b.order || 0)); }
+async function callAdmin(dryRun, list) {
+  let pin = ''; try { pin = sessionStorage.getItem('dupcheck:pin') || ''; } catch {}
+  const items = (list || runnable()).map((x) => ({ qid: x.qid, type: x.type, fromId: x.fromId, intoId: x.intoId, order: x.order }));
+  const r = await fetch('/api/admin-merge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, dryRun, items }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  return d;
+}
+function showRun(title, html, canRun) {
+  $('runTitle').textContent = title; $('runBody').innerHTML = html;
+  $('runConfirm').style.display = canRun ? '' : 'none'; $('runOk').style.display = canRun ? '' : 'none';
+  $('runInput').value = ''; $('runOk').disabled = true; $('runBox').classList.add('open');
+}
+async function previewAdmin(thenRun, list) {
+  if (isDemo()) return toast('Demo data — nothing is sent to admin');
+  if (!isSuper()) return toast('Super admin only');
+  const n = (list || runnable()).length;
+  if (!n) return toast(list ? 'Select some merges first' : 'Nothing queued to run (demo rows are never sent)');
+  showRun('DRY RUN…', 'Checking each merge in admin (read-only)…', false);
+  try {
+    const d = await callAdmin(true, list);
+    const bad = d.results.filter((x) => !x.ok);
+    const html = `<b>${n} merge${n > 1 ? 's' : ''}</b>, run in order set → inserts → players → parallels, stopping at the first failure.<br><br>` +
+      d.results.map((x, i) => `${i + 1}. <span style="color:rgb(var(--c-${x.type}))">●</span> ${esc(TYPE_LABEL[x.type] || x.type)} ${esc(x.fromId)} → ${esc(x.intoId)}<br>` +
+        (x.check ? `<span class="small">main: ${esc(x.check.main.name ?? '')}${x.check.main.total ? ' /' + esc(x.check.main.total) : ''} ${x.check.main.status ? '· ' + esc(x.check.main.status) : ''}${x.check.main.note ? esc(x.check.main.note) : ''} · duplicate: ${esc(x.check.dup.name ?? '')}${x.check.dup.total ? ' /' + esc(x.check.dup.total) : ''} ${x.check.dup.status ? '· ' + esc(x.check.dup.status) : ''}${x.check.dup.note ? esc(x.check.dup.note) : ''}</span><br>` : '') +
+        (x.error ? `<span style="color:var(--bad)">${esc(x.error)}</span><br>` : '') +
+        (x.requests || x.request ? (x.requests || [x.request]).map((c, j) => `<code style="font-size:12px">${j + 1}) ${esc(c.method)} ${esc(c.url)}${c.body ? ' ' + esc(c.body) : ''}</code>`).join('<br>') : '')).join('<br>');
+    showRun(thenRun ? 'RUN IN ADMIN' : `DRY RUN — ${bad.length ? bad.length + ' problem' + (bad.length > 1 ? 's' : '') : 'all good'} · nothing was changed`, html + (bad.length ? `<br><br><span style="color:var(--bad)">Fix the ${bad.length} problem${bad.length > 1 ? 's' : ''} above before running.</span>` : ''), thenRun && !bad.length);
+  } catch (err) { showRun('ADMIN API', `<span style="color:var(--bad)">${esc(err.message)}</span>`, false); }
+}
+$('qPreview').onclick = () => previewAdmin(false);
+$('qRun').onclick = () => previewAdmin(true);
+$('planDry').onclick = () => previewAdmin(false, chosenPairs().map((p, n) => ({ qid: 'plan' + n, type: p.v, fromId: rowId(p.v, p.other), intoId: rowId(p.v, p.main), order: n + 1 })));
+$('runCancel').onclick = () => $('runBox').classList.remove('open');
+$('runInput').addEventListener('input', () => { $('runOk').disabled = $('runInput').value.trim().toUpperCase() !== 'RUN'; });
+$('runOk').onclick = async () => {
+  $('runOk').disabled = true; $('runOk').textContent = 'RUNNING…';
+  try {
+    const d = await callAdmin(false);
+    const q = loadQueue();
+    d.results.forEach((x) => { const e = q.find((y) => y.qid === x.qid); if (!e) return;
+      if (x.ok) Object.assign(e, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' });
+      else Object.assign(e, { status: 'failed', error: x.error || `HTTP ${x.status}: ${x.response || ''}` }); });
+    saveQueue(q); renderQueue();
+    const failed = d.results.find((x) => !x.ok);
+    showRun('RUN FINISHED', `${d.ran} merge${d.ran === 1 ? '' : 's'} done in admin.` + (failed ? `<br><span style="color:var(--bad)">Stopped at ${esc(failed.fromId)} → ${esc(failed.intoId)}: ${esc(failed.error || `HTTP ${failed.status} ${failed.response || ''}`)}</span>` : ''), false);
+  } catch (err) { showRun('RUN FAILED', `<span style="color:var(--bad)">${esc(err.message)}</span>`, false); }
+  $('runOk').textContent = 'RUN MERGES';
+};
 $('qClearDone').onclick = () => { saveQueue(loadQueue().filter((x) => x.status !== 'done')); renderQueue(); };
 document.addEventListener('click', (e) => {
   const inOverlay = e.target.closest('#mwOverlay, #qOverlay');
@@ -1464,6 +1534,7 @@ function renderPlan() {
         <div class="small">${sel} / ${rows.length} selected${rows.length - ok ? ` · <span style="color:var(--bad)">${rows.length - ok} blocked</span>` : ''}</div>
         <button class="btn small" type="button" data-selall="${v}" ${ok ? '' : 'disabled'}>SELECT ALL</button>
         <button class="btn ghost small" type="button" data-clrall="${v}" ${sel ? '' : 'disabled'}>CLEAR ALL</button>
+        <button class="btn small sec-merge" type="button" data-secmerge="${v}" ${sel ? '' : 'disabled'} style="background:rgb(var(--c-${v})) !important;border-color:rgb(var(--c-${v})) !important;color:#000 !important;font-weight:800">MERGE ${PLAN_NAME[v]} (${sel})</button>
         ${isSuper() ? `<button class="btn ghost small" type="button" data-manual="${v}" style="color:#ffd166 !important;border-color:#8a6d1f !important">+ MANUAL MERGE</button>` : ''}
       </div><div>`;
     if (st.loading) html += '<div class="note" style="padding:14px">Loading…</div>';
@@ -1531,20 +1602,24 @@ $('planBody').addEventListener('click', (e) => {
 });
 $('planBody').addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('[data-pcb]')) e.preventDefault(); });   // no text selection on shift-click
 
-function chosenPairs() { return PLAN_ORDER.flatMap((v) => plan.rows[v].filter((p) => p.checked)); }
-$('planQueue').onclick = () => {
+function chosenPairs() { return PLAN_ORDER.filter((v) => !plan.only || v === plan.only).flatMap((v) => plan.rows[v].filter((p) => p.checked)); }
+function openPlanConfirm(only) {
+  plan.only = only || null;
   const ch = chosenPairs();
   if (!ch.length) return;
   const code = plan.setMain.SET_ID || plan.setMain.SET_NAME;
-  $('pcN').textContent = ch.length;
+  $('pcN').textContent = ch.length + (only ? ' ' + PLAN_NAME[only] : '');
   $('pcCode').textContent = code;
   $('pcList').innerHTML = PLAN_ORDER.map((v) => { const n = ch.filter((p) => p.v === v).length; return n ? `<span style="color:rgb(var(--c-${v}))">●</span> ${PLAN_NAME[v]}: ${n} merge${n > 1 ? 's' : ''}` : ''; }).filter(Boolean).join('<br>');
+  $('pcOrder').textContent = only ? `Only ${PLAN_NAME[only].toLowerCase()} are queued — the other sections stay as they are.` : 'Runs top-down: set → inserts → players → parallels.';
   $('pcInput').value = ''; $('pcOk').disabled = true;
   $('planConfirm').classList.add('open');
   setTimeout(() => $('pcInput').focus(), 50);
-};
+}
+$('planQueue').onclick = () => openPlanConfirm(null);
+$('planBody').addEventListener('click', (e) => { const b = e.target.closest('[data-secmerge]'); if (b && !b.disabled) openPlanConfirm(b.dataset.secmerge); });
 $('pcInput').addEventListener('input', () => { $('pcOk').disabled = $('pcInput').value.trim().toUpperCase() !== String($('pcCode').textContent).trim().toUpperCase(); });
-$('pcCancel').onclick = () => $('planConfirm').classList.remove('open');
+$('pcCancel').onclick = () => { $('planConfirm').classList.remove('open'); plan.only = null; };
 $('pcOk').onclick = () => {
   const ch = chosenPairs();
   const q = loadQueue();
@@ -1562,7 +1637,8 @@ $('pcOk').onclick = () => {
   });
   saveQueue(q);
   $('planConfirm').classList.remove('open');
-  toast(`Queued ${ch.length} merges in run order`);
+  toast(plan.only ? `Queued ${ch.length} ${PLAN_NAME[plan.only].toLowerCase()} merges` : `Queued ${ch.length} merges in run order`);
+  plan.only = null;
   renderPlan();
 };
 function applyMergeRows(v, gone, keep) {
@@ -1622,6 +1698,8 @@ function setSuper(on) {
   try { on ? sessionStorage.setItem('dupcheck:super', '1') : sessionStorage.removeItem('dupcheck:super'); } catch {}
   $('superBtn').textContent = on ? '★ Super admin' : '🔒 Super admin';
   $('superBtn').classList.toggle('super-on', on);
+  document.body.classList.toggle('is-super', !!on);
+  if (!on) { try { sessionStorage.removeItem('dupcheck:pin'); } catch {} }
   if (plan && $('planOverlay').classList.contains('open')) renderPlan();
 }
 $('superBtn').onclick = () => {
@@ -1647,6 +1725,7 @@ $('pinOk').onclick = async () => {
     const r = await fetch('/api/role', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('pinInput').value }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.superAdmin) { $('pinErr').textContent = d.error || 'Wrong PIN'; return; }
+    try { sessionStorage.setItem('dupcheck:pin', $('pinInput').value); } catch {}
     $('pinBox').classList.remove('open'); setSuper(true); toast('Super admin on');
   } catch (err) { $('pinErr').textContent = String(err); }
 };
