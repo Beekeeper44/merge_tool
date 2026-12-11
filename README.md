@@ -1,0 +1,51 @@
+# Merge (Duplicate Check)
+
+Finds duplicate **sets**, **inserts**, **players** (card types) (same insert entered more than once in a set) and duplicate
+**parallels** (same parallel entered more than once on a card type) so they can be merged in admin.
+
+## Deploy to Vercel
+1. Push this folder to a GitHub repo (or drag it into vercel.com/new).
+2. Import in Vercel: Framework preset **Other**. Leave Build Command and Install Command empty —
+   `vercel.json` already sets Output Directory `public` and the `/api` functions.
+3. Environment Variables (Production + Preview), see `.env.example`:
+   - `METABASE_API_KEY` — required (Metabase → Admin → Settings → Authentication → API keys)
+   - `SUPER_ADMIN_PIN` — required for super admin
+   - `METABASE_HOST`, `SETS_QUESTION_ID`, `INSERTS_QUESTION_ID`, `PLAYERS_QUESTION_ID`, `PARALLELS_QUESTION_ID` — optional, defaults built in
+4. Deploy. Open the URL, turn DEMO DATA off, search a Set ID (e.g. `PKMN SWSH 2021`).
+
+## Metabase questions
+Paste the latest SQL into each question and make every `{{…}}` a **Text** variable:
+- 49567 `sql/sets_duplicates.sql`      → category, set_contains, set_id, year, include_all
+- 49568 `sql/inserts_duplicates.sql`   → category, sets, set_contains, set_id, insert_id, insert_contains, include_all
+- 49569 `sql/players_duplicates.sql`   → category, sets, set_contains, set_id, insert_id, insert_contains, player_name, include_all
+- 49570 `sql/parallels_duplicates.sql` → category, sets, set_contains, set_id, insert_id, insert_contains, player_name, parallel_contains, include_all
+If a variable is missing, the app shows which question/variable to fix.
+
+## Use
+Pick a tab, filter (e.g. Category `Football`, Set contains `absolute`), press SEARCH.
+Each group is one duplicated insert/parallel; the variant with the most cards is marked KEEP.
+Merge the others into it in admin, then click MARK MERGED (saved in this browser only).
+
+## Search
+Pick a tile (SET / INSERT / PLAYER / PARALLEL). The search bar under the tiles changes to that tile:
+name, Set ID, Insert ID (not on SET) and Category. Press Return or FIND; ✕ CLEAR SEARCH resets.
+Names match word by word ("silver prizm", "lebron james"); case, dots and extra spaces are ignored.
+Tick DEMO DATA (or open with ?demo=1) to try the app without Metabase.
+
+## Merging
+On any group press FIND MERGE. The left panel is the MAIN (the one you keep; change it with Change main).
+The right lists potential duplicates: EXACT matches from the group plus fuzzy look-alikes (60%+ name match)
+in the same scope (same sport for sets, same set for inserts/players, same card type for parallels).
+MERGE opens Confirm Merge: both records side by side with differences highlighted, a FINAL RESULT preview,
+and Merge Right into Left / Merge Left into Right. Confirming adds the merge to the MERGE QUEUE
+(saved in this browser). Run each merge in admin, then MARK DONE. EXPORT CSV hands the queue off.
+
+## Super admin
+Set SUPER_ADMIN_PIN in Vercel. Click "Super admin" and enter the PIN (demo mode unlocks without a PIN).
+Super admins get "+ MANUAL MERGE" in every merge-plan section (pick any two sets / inserts / players / parallels;
+the picker loads everything via include_all=yes) and can tick BLOCKED rows after a confirm. Those merges are
+marked MANUAL / OVERRIDE in the plan and the queue. Add a Text variable "include_all" to all four Metabase questions.
+
+## Metabase questions (live)
+Sets 49567 · Inserts 49568 · Players 49569 · Parallels 49570 on https://arena-club.metabaseapp.com
+These are built in as defaults; only METABASE_API_KEY (and SUPER_ADMIN_PIN) must be set in Vercel.

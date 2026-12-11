@@ -1,0 +1,7 @@
+{
+  "name": "merge",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Arena Club Merge — find and plan merges of duplicate sets, inserts, players and parallels, fed by Metabase",
+  "engines": { "node": ">=18" }
+}
