@@ -1026,7 +1026,7 @@ function renderFilters() {
   $('filters').innerHTML = cfg.filters.map(([key, label, ph]) =>
     `<label>${esc(label)}<input type="text" name="${key}" value="${esc(f[key] || '')}" /></label>`
   ).join('') + `<div class="actions"><button class="btn" id="searchBtn" type="button">SEARCH</button><button class="btn ghost" type="button" id="clearBtn">CLEAR</button></div>`;
-  $('hint').textContent = cfg.hint;
+  $('hint').textContent = ''; $('hint').style.display = 'none';   // rule text hidden
   $('clearBtn').onclick = () => { state[view].filters = {}; renderFilters(); };
 }
 
