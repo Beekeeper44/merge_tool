@@ -584,6 +584,7 @@
   .mpill { display: inline-flex; margin-left: 10px; vertical-align: middle; border-radius: 999px; border: 1.5px solid currentColor; padding: 1px 9px; font-size: 11px; font-weight: 800; letter-spacing: .5px; }
   .mpill.exact { color: var(--p-yellow); background: rgba(255,210,63,.1); }
   .mpill.other { color: #ff9f43; background: rgba(255,159,67,.1); }
+  .mpill.go { cursor: pointer; } .mpill.go:hover { filter: brightness(1.3); text-decoration: underline; }
   .mpill.similar { color: var(--p-purple); background: rgba(139,92,246,.16); }
   .mm-item .pid { display: block; font-size: 11.5px; color: #9fb59f; margin-top: 2px; }
   .mm-only { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; text-transform: none !important; letter-spacing: 0 !important; flex-direction: row !important; margin-left: 10px; }
@@ -2315,7 +2316,9 @@ function renderManual() {
     const sel = (side === 'a' ? mm.a : mm.b) && rowId(v, side === 'a' ? mm.a : mm.b) === id;
     const dis = (side === 'a' ? mm.b : mm.a) && rowId(v, side === 'a' ? mm.b : mm.a) === id;
     const m = r._m;
-    const pill = m ? `<span class="mpill ${m.kind}">${m.label}</span>` : (side === 'a' ? mm.b : mm.a) ? '' : r._dupN ? `<span class="mpill exact">DUPLICATE ×${r._dupN + 1}</span>` : r._sugN ? `<span class="mpill similar">POSSIBLE MATCH</span>` : '';
+    const bt = r._best;
+    const pill = m ? `<span class="mpill ${m.kind}">${m.label}</span>` : (side === 'a' ? mm.b : mm.a) || !bt ? ''
+      : `<span class="mpill ${bt.m.kind === 'similar' ? 'similar' : 'exact'} go" data-pair="${esc(id)}|${esc(bt.id)}" title="Click to load this pair">${bt.m.kind === 'similar' ? 'POSSIBLE MATCH' : 'DUPLICATE'} → ${esc(bt.name)} · ${esc(String(bt.id).slice(0, 8))}${r._dupN + r._sugN > 1 ? ` +${r._dupN + r._sugN - 1}` : ''}</span>`;
     return `<div class="mm-item${sel ? ' sel' : ''}${dis ? ' dis' : ''}${side === 'b' ? ' b' : ''}" data-mm="${side}|${esc(id)}"><span class="radio"></span>${thumbHtml(r)}<span class="pnm"><b>${esc(title(v, r))}</b>${pill}<small>${esc(mmSub(v, r))}</small><small class="pid">${esc(id)}</small>${v === 'players' || v === 'parallels' ? tcgBadges(r) : ''}</span></div>`;
   };
   const list = (side) => {
@@ -2332,9 +2335,11 @@ function renderManual() {
   $('mmSum').innerHTML = `<div class="k${mm.a ? ' on' : ''}"><b class="l">KEEP</b>${one(mm.a, 'Click one on the left', 'a')}</div><div class="arr">⇐</div><div class="g${mm.b ? ' on' : ''}"><b class="l">MERGE IN — GOES AWAY</b>${one(mm.b, 'Click one on the right', 'b')}</div>`;
   // tag every row: exact duplicates / possible matches inside this set
   if (!mm.tagged) {
-    mm.rows.forEach((r) => { r._dupN = 0; r._sugN = 0; });
+    mm.rows.forEach((r) => { r._dupN = 0; r._sugN = 0; r._best = null; });
+    const best = (r, o, m) => { if (!r._best || m.score > r._best.m.score) r._best = { id: rowId(v, o), name: title(v, o), m }; };
     for (let i = 0; i < mm.rows.length; i++) for (let j = i + 1; j < mm.rows.length; j++) {
-      const m = mmMatch(v, mm.rows[i], mm.rows[j]); if (!m) continue;
+      const m = mmMatch(v, mm.rows[i], mm.rows[j]); if (!m || (m.kind === 'similar' && m.score < .85)) continue;   // only strong suggestions get tagged
+      best(mm.rows[i], mm.rows[j], m); best(mm.rows[j], mm.rows[i], m);
       if (m.kind === 'exact' || m.kind === 'other') { mm.rows[i]._dupN++; mm.rows[j]._dupN++; } else { mm.rows[i]._sugN++; mm.rows[j]._sugN++; }
     }
     mm.tagged = true;
@@ -2353,6 +2358,12 @@ function renderManual() {
 $('mmOverlay').addEventListener('click', (e) => {
   const cx = e.target.closest('[data-mmclear]');
   if (cx) { if (cx.dataset.mmclear === 'a') mm.a = null; else mm.b = null; renderManual(); return; }
+  const pr = e.target.closest('[data-pair]');
+  if (pr) {   // load the suggested pair: this row = KEEP, its match = MERGE IN
+    const [x, y] = pr.dataset.pair.split('|');
+    mm.a = mm.rows.find((r) => rowId(mm.v, r) === x) || null; mm.b = mm.rows.find((r) => rowId(mm.v, r) === y) || null;
+    renderManual(); return;
+  }
   const it = e.target.closest('[data-mm]');
   if (!it || it.classList.contains('dis')) return;
   const [side, ...idp] = it.dataset.mm.split('|'); const id = idp.join('|');
