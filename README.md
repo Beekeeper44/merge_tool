@@ -21,6 +21,10 @@ Paste the latest SQL into each question and make every `{{…}}` a **Text** vari
 - 49570 `sql/parallels_duplicates.sql` → category, sets, set_contains, set_id, insert_id, insert_contains, player_name, parallel_contains, include_all
 If a variable is missing, the app shows which question/variable to fix.
 
+## Not seeing results?
+Open `https://<your-app>.vercel.app/api/health`. It shows whether the API key is set and accepted, whether each
+question can be read, which variables are missing or not Text, and a test run (set_id = PKMN SWSH 2021) with row count and column names.
+
 ## Use
 Pick a tab, filter (e.g. Category `Football`, Set contains `absolute`), press SEARCH.
 Each group is one duplicated insert/parallel; the variant with the most cards is marked KEEP.

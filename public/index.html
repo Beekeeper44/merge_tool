@@ -1669,7 +1669,9 @@ async function fetchRows(v, filters) {
   const r = await fetch('/api/metabase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ view: v, filters }) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((data.error || `HTTP ${r.status}`) + (data.detail ? '\n' + (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : ''));
-  return narrowRows(data.rows || [], filters);   // never show more than what was searched
+  // Metabase may label columns "Card Url" instead of CARD_URL — normalise so the app always finds them
+  const rows = (data.rows || []).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [String(k).trim().replace(/[\s-]+/g, '_').toUpperCase(), v])));
+  return narrowRows(rows, filters);   // never show more than what was searched
 }
 
 function groupCount(v) { return new Set(state[v].rows.map((r) => r.GROUP_KEY)).size; }

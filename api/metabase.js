@@ -9,21 +9,37 @@ const TEXT_TAGS = {
   parallels: ['category', 'sets', 'set_contains', 'set_id', 'insert_id', 'insert_contains', 'player_name', 'parallel_contains', 'include_all'],
 };
 
-// Which variables each Metabase question actually has (cached 5 min)
+// Which variables each Metabase question actually has (cached 5 min).
+// Reads them three ways because Metabase versions store them differently:
+// template-tags (old + new query format), the card's parameters, and {{name}} in the SQL text.
 const tagCache = new Map();
+function cardVars(card) {
+  const names = new Set(), ids = {};
+  const dq = card.dataset_query || {};
+  const tagSets = [dq.native && dq.native['template-tags'], ...((dq.stages || []).map((st) => st && (st['template-tags'] || st.templateTags)))];
+  for (const t of tagSets) {
+    if (!t) continue;
+    if (Array.isArray(t)) t.forEach((x) => x && x.name && names.add(x.name));
+    else Object.entries(t).forEach(([k, x]) => names.add((x && x.name) || k));
+  }
+  for (const p of card.parameters || []) {
+    const tgt = JSON.stringify(p.target || []);
+    const m = tgt.match(/"template-tag",\s*(?:\{[^}]*\}\s*,\s*)?"([^"]+)"/) || tgt.match(/"template-tag","([^"]+)"/);
+    const name = (m && m[1]) || p.slug;
+    if (name) { names.add(name); if (p.id) ids[name] = p.id; }
+  }
+  const sql = [dq.native && dq.native.query, ...((dq.stages || []).map((st) => st && typeof st.native === 'string' ? st.native : ''))].filter(Boolean).join('\n');
+  for (const m of sql.matchAll(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g)) names.add(m[1]);
+  return { names, ids, hasSql: !!sql };
+}
 async function questionTags(host, key, id) {
   const hit = tagCache.get(id);
-  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.tags;
+  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.v;
   const r = await fetch(`${host}/api/card/${id}`, { headers: { 'x-api-key': key } });
   if (!r.ok) throw new Error(`Could not read Metabase question ${id} (HTTP ${r.status})`);
-  const card = await r.json();
-  const dq = card.dataset_query || {};
-  const tags = (dq.native && dq.native['template-tags'])
-    || (dq.stages && dq.stages[0] && dq.stages[0]['template-tags'])
-    || {};
-  const names = new Set(Object.keys(tags));
-  tagCache.set(id, { at: Date.now(), tags: names });
-  return names;
+  const v = cardVars(await r.json());
+  tagCache.set(id, { at: Date.now(), v });
+  return v;
 }
 
 module.exports = async (req, res) => {
@@ -64,22 +80,25 @@ module.exports = async (req, res) => {
 
   // Make sure the question has every variable we're about to send.
   // A missing search variable would silently return unfiltered results, so stop with a clear message instead.
-  let have;
-  try { have = await questionTags(host, key, questionId); } catch (err) { have = null; }
-  if (have && have.size) {
+  let info = null;
+  try { info = await questionTags(host, key, questionId); } catch (err) { info = null; }
+  const have = info && info.names.size ? info.names : null;
+  // Only stop if we could read the SQL and the {{variable}} really isn't in it
+  if (have && info.hasSql) {
     const missing = wanted.filter((t) => !have.has(t) && t !== 'include_all');
     if (missing.length) {
       res.status(400).json({
         error: `Metabase question ${questionId} (${view}) is missing variable${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}`,
-        detail: `Open https://arena-club.metabaseapp.com/question/${questionId}, paste the latest SQL, and make sure ${missing.map((m) => '{{' + m + '}}').join(', ')} ${missing.length > 1 ? 'are Text variables' : 'is a Text variable'}.`,
+        detail: `Open ${host}/question/${questionId}, paste the latest SQL, and make sure ${missing.map((m) => '{{' + m + '}}').join(', ')} ${missing.length > 1 ? 'are Text variables' : 'is a Text variable'}.`,
       });
       return;
     }
   }
 
   const parameters = wanted
-    .filter((tag) => !have || !have.size || have.has(tag))   // include_all is skipped if the question doesn't have it yet
+    .filter((tag) => !have || have.has(tag))   // skip variables the question doesn't have (the app still narrows the rows)
     .map((tag) => ({
+      ...(info && info.ids[tag] ? { id: info.ids[tag] } : {}),
       type: 'category',
       target: ['variable', ['template-tag', tag]],
       value: filters[tag].trim(),
@@ -93,7 +112,7 @@ module.exports = async (req, res) => {
         'x-api-key': key,
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body: new URLSearchParams({ parameters: JSON.stringify(parameters) }).toString(),
+      body: new URLSearchParams({ parameters: JSON.stringify(parameters), format_rows: 'false' }).toString(),
     });
 
     const text = await mb.text();
@@ -122,3 +141,4 @@ module.exports = async (req, res) => {
     res.status(500).json({ error: 'Request to Metabase failed', detail: String(err) });
   }
 };
+module.exports.cardVars = cardVars;
