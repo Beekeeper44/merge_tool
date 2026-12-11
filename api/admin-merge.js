@@ -2,6 +2,33 @@
 // OFF until configured: each level needs MERGE_<LEVEL>_URL (see README / .env.example).
 // Only super admins (SUPER_ADMIN_PIN) can call it. The admin token never leaves the server.
 const LEVELS = ['sets', 'inserts', 'players', 'parallels'];
+
+// ---- Admin sign-in: same as ORDER-BOT / TAG-BOT / ev-bot ----
+// A SuperTokens session is made for ADMIN_SESSION_USER_ID and sent to admin-api as the sAccessToken cookie.
+// Env: SUPERTOKENS_CONNECTION_URI, SUPERTOKENS_API_KEY (shared vars), ADMIN_SESSION_USER_ID (default: Alan Bailey)
+const envv = (k, d = '') => String(process.env[k] || d).trim().replace(/^["']|["']$/g, '');
+const SESSION_USER = () => envv('ADMIN_SESSION_USER_ID', '2290bf05-5cae-4a26-89a8-1c1360166c7f');
+let stCache = null;
+function stReady() { return !!(envv('SUPERTOKENS_CONNECTION_URI') && envv('SUPERTOKENS_API_KEY') && SESSION_USER()); }
+let stInflight = null;
+function stToken(force) {
+  if (!force && stCache && stCache.exp - Date.now() > 60000) return Promise.resolve(stCache.token);
+  if (!stInflight) stInflight = stNew().finally(() => { stInflight = null; });
+  return stInflight;
+}
+async function stNew() {
+  const uri = envv('SUPERTOKENS_CONNECTION_URI').replace(/\/$/, '');
+  const r = await fetch(`${uri}/recipe/session`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'api-key': envv('SUPERTOKENS_API_KEY'), rid: 'session', 'cdi-version': envv('SUPERTOKENS_CDI_VERSION', '2.21') },
+    body: JSON.stringify({ userId: SESSION_USER(), userDataInJWT: {}, userDataInDatabase: {}, enableAntiCsrf: false, useDynamicSigningKey: true }),
+  });
+  const j = await r.json().catch(() => ({}));
+  const t = j && j.accessToken && j.accessToken.token;
+  if (!r.ok || !t) throw new Error(`Admin sign-in failed (SuperTokens HTTP ${r.status})`);
+  stCache = { token: t, exp: Number(j.accessToken.expiry) || Date.now() + 30 * 60 * 1000 };
+  return t;
+}
 const ORDER = { sets: 0, inserts: 1, players: 2, parallels: 3 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,7 +62,7 @@ const fill = (t, x) => String(t).replace(/\{fromId\}/g, x.fromId).replace(/\{int
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'GET') {
-    return res.status(200).json({ configured: Object.fromEntries(LEVELS.map((l) => [l, !!steps(l)])), auth: !!(process.env.ADMIN_API_TOKEN || process.env.ADMIN_API_COOKIE) });
+    return res.status(200).json({ configured: Object.fromEntries(LEVELS.map((l) => [l, !!steps(l)])), auth: !!(process.env.ADMIN_API_TOKEN || process.env.ADMIN_API_COOKIE || stReady()), via: stReady() ? 'supertokens' : process.env.ADMIN_API_TOKEN ? 'token' : process.env.ADMIN_API_COOKIE ? 'cookie' : 'none' });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   let body = req.body || {};
@@ -54,12 +81,23 @@ module.exports = async (req, res) => {
   const authPrefix = process.env.ADMIN_API_AUTH_PREFIX ?? 'Bearer ';
   const results = [];
   const cookie = process.env.ADMIN_API_COOKIE;
-  const headers = () => ({ 'Content-Type': 'application/json', ...(token ? { [authHeader]: authPrefix + token, 'st-auth-mode': 'header', rid: 'session' } : {}), ...(cookie ? { Cookie: cookie } : {}) });
+  const useST = !token && !cookie && stReady();
+  const haveAuth = !!(token || cookie || useST);
+  async function headers(force) {
+    if (useST) return { 'Content-Type': 'application/json', cookie: `sAccessToken=${await stToken(force)}`, 'st-auth-mode': 'cookie', rid: 'anti-csrf', origin: 'https://admin.arenaclub.com' };
+    return { 'Content-Type': 'application/json', ...(token ? { [authHeader]: authPrefix + token, 'st-auth-mode': 'header', rid: 'session' } : {}), ...(cookie ? { Cookie: cookie } : {}) };
+  }
+  // one retry with a fresh session on 401
+  async function adminCall(url, opts) {
+    let r = await fetch(url, { ...opts, headers: await headers(false) });
+    if (r.status === 401 && useST) r = await fetch(url, { ...opts, headers: await headers(true) });
+    return r;
+  }
   async function lookup(type, id) {
     if (!READ[type]) return { note: 'no read check for this level yet' };
-    if (!token && !cookie) return { note: 'no admin login set — cannot check' };
+    if (!haveAuth) return { note: 'no admin login set — cannot check' };
     try {
-      const r = await fetch(READ[type].replace('{id}', id), { headers: headers() });
+      const r = await adminCall(READ[type].replace('{id}', id), { method: 'GET' });
       if (r.status === 401 || r.status === 403) return { error: `admin login rejected (HTTP ${r.status})` };
       if (r.status === 404) return { error: 'not found in admin' };
       if (!r.ok) return { error: `HTTP ${r.status}` };
@@ -85,16 +123,12 @@ module.exports = async (req, res) => {
       results.push({ ...r, ok: !problems.length, dryRun: true, check: { main, dup }, error: problems.join('; ') || undefined, requests: st.map((c) => ({ url: fill(c.url, ctx), method: c.method, body: c.body ? fill(c.body, ctx) : undefined })), request: { url: fill(st[0].url, ctx), method: st[0].method, body: fill(st[0].body, ctx) } });
       continue;
     }
-    if (!token && !cookie) { results.push({ ...r, ok: false, error: 'No admin login: set ADMIN_API_TOKEN (or ADMIN_API_COOKIE) in Vercel' }); break; }
+    if (!haveAuth) { results.push({ ...r, ok: false, error: 'Admin is not connected: link SUPERTOKENS_CONNECTION_URI and SUPERTOKENS_API_KEY to this Vercel project (same as ORDER-BOT), then redeploy' }); break; }
     let failed = null; const log = [];
     for (const c of st) {
       const call = { url: fill(c.url, ctx), method: c.method, body: c.body ? fill(c.body, ctx) : undefined };
       try {
-        const resp = await fetch(call.url, {
-          method: call.method,
-          headers: headers(),
-          body: call.method === 'GET' ? undefined : call.body,
-        });
+        const resp = await adminCall(call.url, { method: call.method, body: call.method === 'GET' ? undefined : call.body });
         const text = await resp.text();
         log.push(`${call.method} ${call.url.replace(API, '')} → ${resp.status}`);
         if (!resp.ok) {

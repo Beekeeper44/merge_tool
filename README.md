@@ -66,7 +66,7 @@ Parallels are built in — the same two calls admin makes (Merge, then Confirm):
 1. `PATCH https://admin-api.arenaclub.com/parallels/{intoId}` `{"suggestedMergeId":"{fromId}"}`
 2. `POST https://admin-api.arenaclub.com/v2/parallels/merge` `{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt","finishedAt"}` → duplicate becomes `archived`.
 Sets / inserts / players: set `MERGE_<LEVEL>_URL/_METHOD/_BODY` (and `_URL2/_METHOD2/_BODY2` for a confirm step). Placeholders: `{fromId}` `{intoId}` `{startedAt}` `{finishedAt}`.
-It needs an admin login on the server, plus the request for the other levels:
+Admin sign-in is the same as ORDER-BOT / TAG-BOT: link the shared Vercel variables `SUPERTOKENS_CONNECTION_URI` and `SUPERTOKENS_API_KEY` to this project (optional `ADMIN_SESSION_USER_ID`, default Alan Bailey). Other levels need their request set:
 - `ADMIN_API_TOKEN` — admin API token (or `ADMIN_API_COOKIE` = the Cookie header from an admin-api request, for a short test; it expires) (sent as `ADMIN_API_AUTH_HEADER: ADMIN_API_AUTH_PREFIX + token`, default `Authorization: Bearer …`)
 - `MERGE_SETS_URL`, `MERGE_INSERTS_URL`, `MERGE_PLAYERS_URL`, `MERGE_PARALLELS_URL` — URL template; `{fromId}` = duplicate (goes away), `{intoId}` = main (kept)
 - optional `MERGE_<LEVEL>_METHOD` (default POST) and `MERGE_<LEVEL>_BODY` (default `{"fromId":"{fromId}","intoId":"{intoId}"}`)

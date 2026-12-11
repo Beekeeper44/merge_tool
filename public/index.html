@@ -662,6 +662,7 @@
       <button class="btn small super-only c-red" id="qRun" type="button">RUN IN ADMIN</button>
       <button class="btn ghost small" id="qExport" type="button">EXPORT CSV</button>
       <button class="btn ghost small" id="qClearDone" type="button">CLEAR DONE</button>
+      <button class="btn small c-yellow" id="qReset" type="button" title="Remove every merge that was not written to admin and show those rows again">RESET NOT WRITTEN</button>
       <button class="btn ghost small" id="qClose" type="button">CLOSE ✕</button>
     </div>
     <div id="qBody" style="padding:16px"></div>
@@ -1483,6 +1484,7 @@ async function confirmMerge(into) {
     fromId: rowId(v, gone), fromName: rowName(v, gone), fromCards: Number(gone.CARD_COUNT || 0),
     intoId: rowId(v, keep), intoName: rowName(v, keep), intoCards: Number(keep.CARD_COUNT || 0),
     adminUrl: keep.FIND_MERGE_URL || keep.CARD_URL || '', at: new Date().toISOString(), status: 'queued', demo: isDemo(),
+    groupKey: mw ? mw.groupKey : (gone.GROUP_KEY || ''),
   };
   q.unshift(entry); saveQueue(q);
   if (into === 'right' && mw) mw.mainId = rowId(v, keep);
@@ -1500,7 +1502,7 @@ async function confirmMerge(into) {
     else if (!cfg.configured || !cfg.configured[v]) why = `Writing ${label} merges to admin isn't set up yet. Saved in the Merge queue.`;
   }
   if (why) {
-    applyLocalMerge(v, gone, keep, entry.qid);
+    if (isDemo()) applyLocalMerge(v, gone, keep, entry.qid);   // live data stays as admin has it until really merged
     cmStatus('q', 'QUEUED — NOT WRITTEN TO ADMIN', `<div class="msg2"><b>${esc(rowName(v, gone))}</b> → <b>${esc(rowName(v, keep))}</b> is in the Merge queue.</div><div class="msg2">${esc(why)}</div>`, null, done);
     return;
   }
@@ -1679,6 +1681,36 @@ $('queueBtn').onclick = () => { renderQueue(); $('qOverlay').classList.add('open
 $('qClose').onclick = () => { $('qOverlay').classList.remove('open'); setSeg('segFind'); };
 $('segFind').onclick = () => { $('qOverlay').classList.remove('open'); setSeg('segFind'); };
 $('qExport').onclick = exportQueue;
+// Remove queue entries and put the rows back the way admin has them
+async function unqueue(qids) {
+  const q = loadQueue(), out = q.filter((x) => qids.includes(x.qid));
+  saveQueue(q.filter((x) => !qids.includes(x.qid)));
+  const views = [...new Set(out.map((x) => x.type))];
+  out.forEach((x) => { if (x.groupKey) { try { localStorage.removeItem(mergedKeyFor(x.type, x.groupKey)); } catch {} } });
+  renderQueue();
+  if (out.some((x) => x.status === 'done' && x.viaApi)) toast('Removed from the list — merges already done in admin are not undone');
+  await reloadViews(views);
+  if (mw && $('mwOverlay').classList.contains('open')) renderMerge();
+}
+async function reloadViews(views) {
+  if (isDemo()) { const keep = view; loadAllDemo(); showView(keep); return; }
+  await Promise.all(views.map(async (v) => {
+    const st = state[v];
+    try { st.rows = await fetchRows(v, st.filters || {}); if (!Object.values(st.filters || {}).some(Boolean)) st.allRows = st.rows.slice(); st.error = null; }
+    catch (err) { st.error = err.message; }
+  }));
+  updateBadges(); showView(view);
+}
+$('qReset').onclick = async () => {
+  const q = loadQueue();
+  const ids = q.filter((x) => !(x.status === 'done' && x.viaApi)).map((x) => x.qid);
+  // clear every 'merged' mark too, so groups show again until admin really merged them
+  try { Object.keys(localStorage).filter((k) => k.startsWith('dupcheck:merged:')).forEach((k) => localStorage.removeItem(k)); } catch {}
+  if (!ids.length) { await reloadViews(Object.keys(VIEWS)); toast('Nothing to reset'); return; }
+  await unqueue(ids);
+  await reloadViews(Object.keys(VIEWS));
+  toast(`Reset ${ids.length} merge${ids.length > 1 ? 's' : ''} that weren't written to admin`);
+};
 // ---- Send queued merges to the admin API (super admin, live data only) ----
 const RUN_ORDER = { sets: 0, inserts: 1, players: 2, parallels: 3 };
 function runnable() { return loadQueue().filter((x) => x.status !== 'done' && !x.demo).sort((a, b) => RUN_ORDER[a.type] - RUN_ORDER[b.type] || (a.order || 0) - (b.order || 0)); }
@@ -1743,7 +1775,7 @@ document.addEventListener('click', (e) => {
   const mi = e.target.closest('[data-mergeinto]');
   if (mi) { askMerge(mi.dataset.mergeinto); return; }
   const un = e.target.closest('[data-unqueue]');
-  if (un) { saveQueue(loadQueue().filter((x) => x.qid !== un.dataset.unqueue)); if (mw && $('mwOverlay').classList.contains('open')) renderMerge(); renderQueue(); return; }
+  if (un) { unqueue([un.dataset.unqueue]); return; }
   const da = e.target.closest('[data-doneall]');
   if (da) { const q = loadQueue(); q.forEach((x) => { if (x.type === mw.view && x.intoId === da.dataset.doneall) x.status = 'done'; }); saveQueue(q); toast('Marked done'); $('mwOverlay').classList.remove('open'); render(); return; }
   if (e.target.id === 'mwBack') { $('mwOverlay').classList.remove('open'); render(); return; }
