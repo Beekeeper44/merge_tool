@@ -200,7 +200,12 @@
   .lb.open { display: flex; }
   .lb .imgs { display: flex; gap: 22px; }
   .lb .imgs figure { margin: 0; text-align: center; }
-  .lb .imgs img { max-height: 78vh; max-width: 42vw; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+  .lb .imgs img { width: min(42vw, calc(78vh * 5 / 7)); height: auto; aspect-ratio: 5 / 7; object-fit: contain; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+  .lb .imgs.four { gap: 14px; align-items: flex-end; }
+  .lb .imgs.four img { width: min(21vw, calc(64vh * 5 / 7)); }
+  .lb .imgs .grp { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: 14px; border: 2px solid var(--line); }
+  .lb .imgs .grp.k { border-color: var(--neon); } .lb .imgs .grp.g { border-color: #8e3bd6; }
+  .lb .imgs .grp .pair { display: flex; gap: 10px; }
   .lb figcaption { color: var(--muted); font-size: 12px; letter-spacing: 2px; margin-top: 6px; }
   .lb h3 { margin: 0; color: var(--neon); letter-spacing: 1px; }
   input::placeholder { color: #3d6b47; opacity: 1; font-style: italic; }
@@ -312,7 +317,7 @@
   .group .ghead .btn.small:hover { filter: brightness(1.15); }
   #refreshBtn { border: 1px solid #39FF14; background: rgba(57,255,20,.12); color: #39FF14; }
   .ghead .title { font-size: 15px; }
-  .ghead .title .cat { font-size: 17px; font-weight: 800; }
+  .ghead .title .cat { font-size: 17px; font-weight: 800; color: #fff !important; }
 
   /* bigger headers / labels, no grey text */
   th { font-size: 13px !important; color: #eef6ef !important; letter-spacing: 1px; }
@@ -335,6 +340,179 @@
   .lnk-set label { display:flex; flex-direction:column; gap:4px; margin-top:10px; font-size:13px; }
   body:not(.is-super) .super-only { display: none !important; }
   .status-failed td { background: rgba(255,77,109,.08); }
+  /* Find Merge workspace */
+  #mwOverlay .mw { max-width: 1560px; border-radius: 14px; overflow: hidden; }
+  #mwOverlay .mw-body { grid-template-columns: 400px minmax(0, 1fr); }
+  .mw-main { background: rgba(57,255,20,.03); }
+  .mw-sec-h { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; color: #eef6ef; margin-bottom: 12px; }
+  .mw-hero { border: 1px solid var(--neon-dim); border-radius: 12px; background: var(--panel); padding: 14px; }
+  .mw-hero .imgs { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
+  .mw-hero .nm { font-size: 18px; font-weight: 800; color: #fff; line-height: 1.25; }
+  .mw-hero .idl { margin: 6px 0 12px; font-size: 12px; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .kv div { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: #0b100b; min-width: 0; }
+  .kv b { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+  .kv span { font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+  .kv div.diff { border-color: #8a6d1f; background: rgba(255,209,102,.08); }
+  .kv div.diff span { color: #ffd166; }
+  .mw-pick { display: flex; flex-direction: column; gap: 6px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 12px; }
+  .mw-pick select { width: 100%; }
+  .mw-main .mw-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+  .mw-main .mw-actions .btn { text-align: center; justify-content: center; display: inline-flex; align-items: center; }
+  .cand-list { display: flex; flex-direction: column; gap: 10px; }
+  .cand { display: grid; grid-template-columns: auto minmax(0, 1fr) 190px; gap: 16px; align-items: center; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 12px 14px; }
+  .cand.is-q { border-color: var(--neon-dim); background: rgba(57,255,20,.05); }
+  .cand.is-b { border-color: #5a1f1f; background: rgba(255,77,109,.05); }
+  .cand .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cand .nm { font-size: 16px; font-weight: 800; color: #fff; }
+  .cand .kv { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .cand .act { display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
+  .cand .act .btn { justify-content: center; }
+  .cand .act .bigm { padding: 13px 14px; font-size: 14px; font-weight: 800; background: #8e3bd6 !important; border-color: #b86bff !important; color: #fff !important; }
+  .cand .act .bigm:hover { background: #a24ff0 !important; }
+  .mw-main .mw-actions .btn { font-size: 13px !important; min-height: 46px; }
+  .cand .why { font-size: 12px; color: var(--bad); }
+  .cand .lk { font-size: 12px; }
+  @media (max-width: 1000px) { #mwOverlay .mw-body { grid-template-columns: 1fr; } .cand { grid-template-columns: 1fr; } }
+  /* Confirm merge: pick the side to keep */
+  .cm .box { border-radius: 14px; max-width: 1100px; }
+  .cm-hint { text-align: center; margin: -4px 0 16px; font-size: 15px; color: #eef6ef; }
+  .cm .sides { gap: 14px; }
+  .pick { position: relative; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); padding: 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s, opacity .15s; outline: none; }
+  .pick:hover { border-color: #3c5a3c; }
+  .pick:focus-visible { box-shadow: 0 0 0 3px rgba(57,255,20,.35); }
+  .pick.is-keep { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 24px rgba(57,255,20,.18); }
+  .pick.is-gone { border-color: #8e3bd6; }
+  .pick .ph { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .pick .tag { font-size: 12px; font-weight: 800; letter-spacing: 1px; padding: 5px 12px; border-radius: 999px; }
+  .pick.is-keep .tag { background: var(--neon); color: #000; }
+  .pick.is-gone .tag { background: rgba(142,59,214,.25); color: #d9b3ff; border: 1px solid #b86bff; }
+  .pick .side { font-size: 12px; letter-spacing: 1.5px; color: var(--muted); }
+  .pick .body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+  .pick .nm { font-size: 18px; font-weight: 800; color: #fff; line-height: 1.2; }
+  .pick .pid { font-size: 12px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+  .pick .kv { grid-template-columns: 1fr 1fr; }
+  .pick .thumb.big { width: 92px; height: 128px; }
+  .pick .thumbs { flex-direction: column; }
+  .cm .result { border-radius: 12px; margin-top: 16px; padding: 14px 16px; }
+  .res-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 10px; }
+  .res-top .nm { font-size: 18px; font-weight: 800; color: #fff; }
+  .res-top .big { font-size: 18px; font-weight: 800; color: var(--neon); }
+  .res-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; }
+  .res-gone { margin-top: 10px; font-size: 13px; color: #ffd166; overflow-wrap: anywhere; }
+  .cm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .cm-btns button { border: 0; border-radius: 12px; padding: 18px; font: inherit; font-weight: 800; letter-spacing: 1px; cursor: pointer; }
+  .cm-btns .b-cancel { background: #2a2f2a; color: #fff; grid-column: auto !important; }
+  .cm-btns .b-go { grid-column: auto !important; }
+  .cm-btns .b-go { background: transparent; color: var(--neon); border: 2px solid var(--neon) !important; font-size: 15px; transition: background .12s, color .12s; }
+  .cm-btns .b-go:hover, .cm-btns .b-go:focus-visible { background: var(--neon); color: #000; outline: none; }
+  .cm-btns .b-cancel { border: 2px solid #3a423a !important; }
+  .cm-btns .b-cancel:hover { background: #3a423a; }
+  @media (max-width: 760px) { .cm .sides { grid-template-columns: 1fr; } .cm-btns { grid-template-columns: 1fr; } }
+  .pick .pimgs { display: flex; justify-content: center; margin-bottom: 12px; }
+  .pick .pimgs .thumbs { flex-direction: row; gap: 10px; }
+  .pick .pimgs .thumb.big { width: 110px; height: 154px; }
+  .pick .nm { min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 10px; }
+  .prows { display: flex; flex-direction: column; gap: 6px; }
+  .crow { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 10px; height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #0b100b; }
+  .crow b { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .crow span { font-size: 16px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .crow.diff { border-color: #8a6d1f; background: rgba(255,209,102,.08); }
+  .crow.diff span { color: #ffd166; }
+  .cmpwrap { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+  .cmpwrap[hidden] { display: none; }
+  .cmpcol { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel); }
+  .cmpcol .side { font-size: 12px; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .cmpimgs { display: flex; gap: 10px; justify-content: center; }
+  .cmpimgs figure { margin: 0; text-align: center; }
+  .cmpimgs .thumb { width: 210px; height: 294px; border-radius: 10px; }
+  .cmpimgs figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .sides3 { display: grid; grid-template-columns: minmax(0,1fr) 190px minmax(0,1fr); gap: 14px; align-items: start; }
+  .sides3 .mid { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 70px; text-align: center; }
+  .sides3 .mid .side { font-size: 12px; letter-spacing: 1.5px; color: var(--muted); }
+  .sw { display: flex; border: 1px solid #2c3a2c; border-radius: 999px; overflow: hidden; width: 100%; }
+  .sw button { flex: 1; border: 0; background: transparent; color: #eef6ef; font: inherit; font-weight: 800; padding: 11px 6px; cursor: pointer; }
+  .sw button.on { background: var(--neon); color: #000; }
+  .sides3 .arr { font-size: 38px; color: var(--neon); font-weight: 800; line-height: 1; }
+  .sides3 .mv { font-size: 12px; color: #d9b3ff; }
+  .down { text-align: center; font-size: 30px; color: var(--neon); font-weight: 800; margin: 8px 0 2px; }
+  .after { border: 2px solid var(--neon); border-radius: 14px; background: #0b130b; padding: 14px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 18px; align-items: start; box-shadow: 0 0 22px rgba(57,255,20,.12); }
+  .after .thumbs { gap: 8px; }
+  .after .nm { font-size: 18px; font-weight: 800; color: #fff; margin-bottom: 10px; }
+  .after .nm em { font-style: normal; color: var(--neon); }
+  .after .kv { grid-template-columns: 1fr 1fr; }
+  .after .gone { margin-top: 10px; font-size: 13px; color: #d9b3ff; overflow-wrap: anywhere; }
+  @media (max-width: 900px) { .sides3 { grid-template-columns: 1fr; } .sides3 .mid { padding-top: 0; } .after { grid-template-columns: 1fr; } }
+  /* ===== Pills: rounded, tinted fill, bright outline (TAG-BOT style) ===== */
+  :root { --p-green: #39ff14; --p-purple: #b9a6ff; --p-yellow: #ffd23f; --p-blue: #4cc3ff; --p-red: #ff6b81; }
+  .chip, .score, span.keep, .main-badge, .pick .tag, .ovr, .man, .queued, .cat-pill, .tcg-b, .badge {
+    border-radius: 999px !important; border: 1.5px solid currentColor !important; font-weight: 700 !important;
+    padding: 3px 12px !important; letter-spacing: .3px !important; line-height: 1.35; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  }
+  /* green: keep / exact / match / main */
+  .chip, .score.exact, span.keep, .main-badge, .pick.is-keep .tag, .queued, .cat-pill.on { color: var(--p-green) !important; background: rgba(57,255,20,.10) !important; }
+  /* yellow: variants / fuzzy % / override */
+  .chip.warn, .score.fuzzy, .ovr { color: var(--p-yellow) !important; background: rgba(255,210,63,.10) !important; }
+  /* purple: merge */
+  .pick.is-gone .tag { color: var(--p-purple) !important; background: rgba(139,92,246,.18) !important; }
+  /* blue: manual / info */
+  .man { color: var(--p-blue) !important; background: rgba(76,195,255,.10) !important; }
+  /* category pills (not selected) */
+  .cat-pill:not(.on) { color: #cfe3d2 !important; border-color: #3a4a3a !important; background: transparent !important; }
+  span.keep { font-size: 11px !important; padding: 1px 9px !important; margin-left: 8px; }
+  .pick .tag { font-size: 12px !important; }
+  .score.blocked { color: var(--p-red) !important; background: rgba(255,107,129,.12) !important; }
+  .after .kv b, .mw-hero .kv b, .cand .kv b { font-size: 12px; }
+  .after .kv span, .mw-hero .kv span, .cand .kv span { font-size: 15px; }
+  .pick .nm { font-size: 20px; }
+  .sides3 .mv { font-size: 14px !important; }
+  .sides3 .mid .side, .cm .side { font-size: 13px; }
+  .agrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .agrid div { border: 1px solid var(--line); border-radius: 10px; background: #0a0f0a; padding: 10px 12px; min-width: 0; }
+  .agrid b { display: block; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+  .agrid span { display: block; font-size: 16px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .agrid div.tot { border-color: var(--neon-dim); background: rgba(57,255,20,.07); }
+  .agrid div.tot span { color: var(--neon); font-size: 18px; }
+  .mergedin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; padding: 10px 12px; border: 1px solid #8e3bd6; border-radius: 10px; background: rgba(139,92,246,.10); font-size: 14px; }
+  .mergedin .mtag { color: #b9a6ff; border: 1.5px solid #b9a6ff; background: rgba(139,92,246,.18); border-radius: 999px; padding: 2px 10px; font-weight: 800; font-size: 12px; }
+  .mergedin .mn { font-weight: 800; color: #fff; }
+  .mergedin .mc { color: var(--neon); font-weight: 800; }
+  .mergedin .mg { color: #b9a6ff; margin-left: auto; }
+  @media (max-width: 900px) { .agrid { grid-template-columns: 1fr 1fr; } }
+  /* ===== Buttons = pills: fully rounded, tinted fill, bright outline, colored text ===== */
+  .btn, .btn.small, .group .ghead .btn.small, .group .ghead .btn.small[data-open], .group .ghead .btn.small[data-plan], .group .ghead .btn.small[data-merge] {
+    border-radius: 999px !important; border: 1.5px solid currentColor !important; font-weight: 800 !important; letter-spacing: .8px;
+    color: var(--p-green) !important; background: rgba(57,255,20,.10) !important; transition: background .12s, color .12s;
+  }
+  .btn:hover:not(:disabled) { background: rgba(57,255,20,.22) !important; }
+  .btn.primary { color: var(--p-green) !important; background: rgba(57,255,20,.14) !important; }
+  .btn.primary:hover:not(:disabled) { background: var(--p-green) !important; color: #000 !important; }
+  .btn.ghost { color: #dfe9df !important; border-color: #3a4a3a !important; background: transparent !important; }
+  .btn.ghost:hover:not(:disabled) { background: rgba(255,255,255,.06) !important; }
+  .btn.purple, .group .ghead .btn.small[data-open] { color: var(--p-purple) !important; background: rgba(139,92,246,.18) !important; }
+  .btn.purple:hover:not(:disabled), .group .ghead .btn.small[data-open]:hover { background: rgba(139,92,246,.32) !important; }
+  .group .ghead .btn.small[data-plan] { color: #ff8cc3 !important; background: rgba(255,95,162,.14) !important; }
+  .group .ghead .btn.small[data-plan]:hover { background: rgba(255,95,162,.28) !important; }
+  .btn.c-yellow { color: var(--p-yellow) !important; background: rgba(255,210,63,.10) !important; }
+  .btn.c-yellow:hover:not(:disabled) { background: rgba(255,210,63,.22) !important; }
+  .btn.c-red { color: var(--p-red) !important; background: rgba(255,107,129,.12) !important; }
+  .btn.c-red:hover:not(:disabled) { background: rgba(255,107,129,.26) !important; }
+  .btn.sec-merge { color: rgb(var(--pc)) !important; background: rgba(var(--pc), .14) !important; }
+  .btn.sec-merge:hover:not(:disabled) { background: rgba(var(--pc), .28) !important; }
+  .btn.is-merged, .group .ghead .btn.small[data-merge].is-merged { background: var(--p-green) !important; color: #000 !important; }
+  .cand .act .bigm { color: var(--p-purple) !important; background: rgba(139,92,246,.18) !important; border-color: currentColor !important; }
+  .cand .act .bigm:hover { background: rgba(139,92,246,.34) !important; }
+  .btn:disabled { opacity: .45; }
+  .plan-rail .btn, .plan-rail .btn[data-selall] { color: var(--p-green) !important; background: rgba(57,255,20,.10) !important; border: 1.5px solid currentColor !important; border-radius: 999px !important; }
+  .plan-rail .btn.ghost, .plan-rail .btn[data-clrall] { color: #dfe9df !important; background: rgba(0,0,0,.25) !important; border-color: #3a4a3a !important; }
+  .plan-rail .btn.sec-merge { color: rgb(var(--pc)) !important; background: rgba(var(--pc), .16) !important; border-color: rgb(var(--pc)) !important; }
+  .plan-rail .btn.c-yellow { color: var(--p-yellow) !important; background: rgba(255,210,63,.10) !important; border-color: var(--p-yellow) !important; }
+  .plan-rail .btn:hover:not(:disabled) { filter: brightness(1.25); }
+  /* no blue: category titles + links in white */
+  a { color: #fff !important; text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: #fff; }
+  .man { color: #e6ece6 !important; background: rgba(255,255,255,.08) !important; }
+  a.btn { text-decoration: none; }
 </style>
 </head>
 <body>
@@ -407,20 +585,20 @@
     </div>
     <div class="mw-body">
       <div class="mw-main">
-        <h3>MAIN — THE ONE YOU KEEP <span class="main-badge">MAIN</span></h3>
+        <div class="mw-sec-h"><span class="main-badge">MAIN</span> THE ONE YOU KEEP</div>
         <div id="mwMain"></div>
-        <label style="display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:11px;letter-spacing:1px;margin-top:10px">CHANGE MAIN
+        <label class="mw-pick">Change main
           <select id="mwMainPick"></select>
         </label>
-      </div>
-      <div class="mw-cands">
         <div class="mw-actions">
           <button class="btn keep" id="mwKeep" type="button">NO MERGES, KEEP</button>
-          <a class="btn ghost" id="mwAdmin" target="_blank" rel="noopener" style="display:inline-block">FIND MERGE IN ADMIN ↗</a>
+          <a class="btn ghost" id="mwAdmin" target="_blank" rel="noopener">FIND MERGE IN ADMIN ↗</a>
         </div>
-        <h3>POTENTIAL DUPLICATES</h3>
+      </div>
+      <div class="mw-cands">
+        <div class="mw-sec-h" id="mwCandsH">POTENTIAL DUPLICATES</div>
         <div id="mwCands"></div>
-        <p class="note">Merge adds the pair to the Merge Queue. Run each one with the Merge button on admin's Find Merge page (Open main in admin), then mark it done. Export the queue to hand it off.</p>
+        <p class="note" style="margin-top:14px">MERGE adds the pair to the Merge queue (duplicate goes away, main is kept). Run it from the queue with RUN IN ADMIN (super admin), or in admin with Find Merge.</p>
       </div>
     </div>
   </div>
@@ -429,19 +607,24 @@
 <div class="cm" id="confirm">
   <div class="box">
     <h3 id="cmTitle">CONFIRM MERGE</h3>
-    <div class="sides">
-      <div><div class="side-head"><span>LEFT</span><span class="main-badge" id="cmLeftTag">MAIN</span></div><div id="cmLeft"></div></div>
-      <div class="right"><div class="side-head right"><span>RIGHT</span><span class="chip warn" id="cmRightTag">DUPLICATE</span></div><div id="cmRight"></div></div>
+    <div class="sides3">
+      <div class="pick" id="cmPickL" role="button" tabindex="0"></div>
+      <div class="mid">
+        <div class="side">KEEP</div>
+        <div class="sw"><button type="button" id="cmSwL">◀ LEFT</button><button type="button" id="cmSwR">RIGHT ▶</button></div>
+        <div class="arr" id="cmArr">⇐</div>
+        <div class="mv" id="cmMove"></div>
+        <button class="btn ghost small" id="cmCmpBtn" type="button">COMPARE IMAGES ▾</button>
+      </div>
+      <div class="pick" id="cmPickR" role="button" tabindex="0"></div>
     </div>
-    <div class="result">
-      <h4 id="cmResultTitle">FINAL RESULT</h4>
-      <div class="grid" id="cmResult"></div>
-      <p class="note" id="cmNote"></p>
-    </div>
-    <div class="buttons">
-      <button class="b-left" id="cmIntoLeft" type="button">⇐ MERGE RIGHT INTO LEFT ⇐</button>
-      <button class="b-right" id="cmIntoRight" type="button">⇒ MERGE LEFT INTO RIGHT ⇒</button>
-      <button class="b-cancel" id="cmCancel" type="button">CANCEL MERGE</button>
+    <div class="cmpwrap" id="cmCompare" hidden></div>
+    <div class="down">↓</div>
+    <div class="side" id="cmResultTitle" style="margin-bottom:8px">AFTER — 1 PARALLEL</div>
+    <div class="after" id="cmResult"></div>
+    <div class="cm-btns">
+      <button class="b-go" id="cmGo" type="button">MERGE</button>
+      <button class="b-cancel" id="cmCancel" type="button">CANCEL</button>
     </div>
   </div>
 </div>
@@ -451,8 +634,8 @@
     <div class="mw-head">
       <h2>MERGE QUEUE</h2>
       <div class="spacer"></div>
-      <button class="btn small super-only" id="qPreview" type="button" style="background:#ffd166 !important;border-color:#ffd166 !important;color:#000 !important;font-weight:800" title="Checks every queued merge against admin and shows the exact calls — changes nothing">DRY RUN</button>
-      <button class="btn small super-only" id="qRun" type="button" style="background:#ff4d6d !important;border-color:#ff4d6d !important;color:#000 !important;font-weight:800">RUN IN ADMIN</button>
+      <button class="btn small super-only c-yellow" id="qPreview" type="button" title="Checks every queued merge against admin and shows the exact calls — changes nothing">DRY RUN</button>
+      <button class="btn small super-only c-red" id="qRun" type="button">RUN IN ADMIN</button>
       <button class="btn ghost small" id="qExport" type="button">EXPORT CSV</button>
       <button class="btn ghost small" id="qClearDone" type="button">CLEAR DONE</button>
       <button class="btn ghost small" id="qClose" type="button">CLOSE ✕</button>
@@ -475,7 +658,7 @@
       <b id="planCount">0 selected</b><span class="muted" id="planSummary"></span><span class="bad" id="planBlocked"></span>
       <div class="spacer" style="flex:1"></div>
       <button class="btn ghost" id="planExport" type="button">EXPORT PLAN</button>
-      <button class="btn super-only" id="planDry" type="button" style="background:#ffd166 !important;border-color:#ffd166 !important;color:#000 !important;font-weight:800" title="Check the selected merges against admin — changes nothing">DRY RUN</button>
+      <button class="btn super-only c-yellow" id="planDry" type="button" title="Check the selected merges against admin — changes nothing">DRY RUN</button>
       <button class="btn purple" id="planQueue" type="button">REVIEW &amp; QUEUE →</button>
     </div>
   </div>
@@ -502,7 +685,7 @@
       <input type="text" id="runInput" style="width:100%;margin-top:8px" autocomplete="off" /></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn ghost" id="runCancel" type="button">CLOSE</button>
-      <button class="btn" id="runOk" type="button" disabled style="background:#ff4d6d !important;border-color:#ff4d6d !important;color:#000 !important">RUN MERGES</button>
+      <button class="btn c-red" id="runOk" type="button" disabled>RUN MERGES</button>
     </div>
   </div>
 </div>
@@ -625,7 +808,7 @@ const VIEWS = {
     ],
     hint: 'One row per parallel ID — a parallel like Pink is shared by every card in its insert, so the same ID is never a duplicate. Flagged: 2+ different parallel IDs in the same insert. Name AND total must match exactly (only case, spaces and punctuation ignored): "Gold /10" = "gold /10", but "Gold /10" ≠ "Gold /25" ≠ "Gold" with no total, and "Gold" ≠ "Golds".',
     nameField: 'PARALLEL_NAME', idField: 'PARALLEL_ID', idLabel: 'Parallel ID', label: 'Parallel',
-    extra: [['PARALLEL_TOTAL', 'Total'], ['LABEL_SET_NAME', 'Label name'], ['SET_ID', 'Set ID'], ['INSERT_ID', 'Insert ID']],
+    extra: [['PARALLEL_TOTAL', 'Numbered'], ['LABEL_SET_NAME', 'Label name'], ['SET_ID', 'Set ID'], ['INSERT_ID', 'Insert ID']],
     title: (r) => [r.CATEGORY, r.SET_NAME, r.INSERT_NAME, r.PLAYER_NAME],
   },
 };
@@ -908,18 +1091,17 @@ function render() {
     const body = g.rows.map((r, i) => `
       <tr>
         <td class="name"><span style="display:inline-flex;gap:10px;align-items:center">${thumbHtml(r)}<span>${esc(r[cfg.nameField] || '(blank)')}${i === 0 && g.rows.length > 1 ? '<span class="keep">KEEP</span>' : ''}${view === 'players' || view === 'parallels' ? tcgBadges(r) : ''}</span></span></td>
-        ${cfg.extra.map(([f]) => `<td>${esc(f === 'BRAND' || f === 'CATEGORY' ? prettyCat(r[f]) || '—' : (r[f] ?? '—'))}</td>`).join('')}
+        ${cfg.extra.map(([f]) => `<td>${esc(f === 'PARALLEL_TOTAL' ? (r[f] != null && r[f] !== '' ? '/' + r[f] : 'Not numbered') : f === 'BRAND' || f === 'CATEGORY' ? prettyCat(r[f]) || '—' : (r[f] ?? '—'))}</td>`).join('')}
         <td class="num">${Number(r.CARD_COUNT || 0).toLocaleString()}</td>
         <td><span class="id" data-copy="${esc(r[cfg.idField])}" title="Click to copy">${esc(r[cfg.idField])}</span></td>
-        <td>${esc(r.ALL_8AC || r.SAMPLE_8AC || '')}</td>
         <td>${adminLinks(r)}</td>
       </tr>`).join('');
-    const COLW = { SET_ID: 130, LABEL_SET_NAME: 170, YEAR: 70, BRAND: 95, PARALLEL_TOTAL: 70, INSERT_ID: 95, SET_NUMBER: 75, INSERT_NAME: 130, PARALLEL_LABEL_NAME: 150 };
+    const COLW = { SET_ID: 130, LABEL_SET_NAME: 170, YEAR: 70, BRAND: 95, PARALLEL_TOTAL: 130, INSERT_ID: 95, SET_NUMBER: 75, INSERT_NAME: 130, PARALLEL_LABEL_NAME: 150 };
     const nExtra = cfg.extra.length;
-    const table = `<div class="gt-wrap"><table class="gt"><colgroup><col style="width:210px">${cfg.extra.map(([f]) => `<col style="width:${COLW[f] || 120}px">`).join('')}<col style="width:75px"><col style="width:${view === 'sets' ? 150 : 160}px"><col style="width:110px"><col style="width:230px"></colgroup>
+    const table = `<div class="gt-wrap"><table class="gt"><colgroup><col style="width:210px">${cfg.extra.map(([f]) => `<col style="width:${COLW[f] || 120}px">`).join('')}<col style="width:75px"><col style="width:${view === 'sets' ? 150 : 160}px"><col style="width:230px"></colgroup>
           <thead><tr>
             <th>${cfg.label}</th>${cfg.extra.map(([, l]) => `<th>${l}</th>`).join('')}
-            <th class="num">Cards</th><th>${cfg.idLabel}</th><th>8AC</th><th></th>
+            <th class="num">Cards</th><th>${cfg.idLabel}</th><th></th>
           </tr></thead>
           <tbody>${body}</tbody>
         </table></div>`;
@@ -1105,10 +1287,15 @@ function renderMergeCore() {
   $('mwScope').textContent = cfg.title(main).filter(Boolean).map((t, i) => i === 0 ? prettyCat(t) : t).join(' › ');
 
   // left: main details
-  const fields = [[cfg.label, rowName(v, main)], [cfg.idLabel, rowId(v, main)]]
-    .concat(cfg.extra.map(([f, l]) => [l, main[f] ?? '—']))
-    .concat([['Cards', Number(main.CARD_COUNT || 0).toLocaleString()], ['8AC', main.ALL_8AC || main.SAMPLE_8AC || '—']]);
-  $('mwMain').innerHTML = fields.map(([l, val]) => `<div class="field"><span>${esc(l)}</span><span>${esc(val)}</span></div>`).join('');
+  const fv = (r, f) => f === 'PARALLEL_TOTAL' ? (r[f] != null && r[f] !== '' ? '/' + r[f] : 'Not numbered') : f === 'BRAND' || f === 'CATEGORY' ? (prettyCat(r[f]) || '—') : (r[f] ?? '—');
+  const mainKv = cfg.extra.map(([f, l]) => [l, fv(main, f)]).concat([['Cards', Number(main.CARD_COUNT || 0).toLocaleString()]]);
+  $('mwMain').innerHTML = `<div class="mw-hero">
+      <div class="imgs">${thumbHtml(main, true)}</div>
+      <div class="nm">${esc(rowName(v, main))}${v === 'players' || v === 'parallels' ? tcgBadges(main) : ''}</div>
+      <div class="idl">${esc(cfg.idLabel)}: <span class="id" data-copy="${esc(rowId(v, main))}" title="Click to copy">${esc(rowId(v, main))}</span></div>
+      <div class="kv">${mainKv.map(([l, val]) => `<div><b>${esc(l)}</b><span>${esc(val)}</span></div>`).join('')}</div>
+      ${main.CARD_URL ? `<div class="lk" style="margin-top:10px"><a href="${esc(main.CARD_URL)}" target="_blank" rel="noopener">Open card ↗</a></div>` : ''}
+    </div>`;
   $('mwMainPick').innerHTML = g.rows.map((r) => `<option value="${esc(rowId(v, r))}"${rowId(v, r) === mw.mainId ? ' selected' : ''}>${esc(rowName(v, r))} — ${Number(r.CARD_COUNT || 0).toLocaleString()} cards (${esc(rowId(v, r))})</option>`).join('');
   $('mwAdmin').href = main.FIND_MERGE_URL || main.CARD_URL || '#';
 
@@ -1144,21 +1331,27 @@ function renderMergeCore() {
       : '<div class="msg">No other duplicates found for this main.</div>';
     return;
   }
-  $('mwCands').innerHTML = `<table>
-    <thead><tr><th></th><th>Match</th><th>${cfg.label}</th>${cfg.extra.map(([, l]) => `<th>${l}</th>`).join('')}<th class="num">Cards</th><th>${cfg.idLabel}</th><th></th></tr></thead>
-    <tbody>${cands.map(({ r, score, exact, why, blocked }) => {
+  $('mwCandsH').textContent = `POTENTIAL DUPLICATES · ${cands.length}`;
+  $('mwCands').innerHTML = `<div class="cand-list">${cands.map(({ r, score, exact, why, blocked }) => {
       const id = rowId(v, r), q = queuedEntry(v, id, rowId(v, main));
-      return `<tr>
-        <td>${q ? `<span class="queued">QUEUED ✓</span> <button class="btn ghost small" data-unqueue="${esc(q.qid)}">UNDO</button>`
-                : blocked ? `<span class="score" style="color:var(--bad);border-color:#5a1f1f">BLOCKED</span>`
-                : `<button class="btn purple small" data-mergeinto="${esc(id)}">MERGE</button>`}</td>
-        <td>${blocked ? `<span style="color:var(--bad);font-size:11px">${esc(blocked)}</span>` : `<span class="score ${exact ? 'exact' : 'fuzzy'}" title="${esc(why)}">${exact ? 'EXACT' : Math.round(score * 100) + '% MATCH'}</span>`}</td>
-        <td class="name">${esc(rowName(v, r))}${v === 'players' || v === 'parallels' ? tcgBadges(r) : ''}</td>
-        ${cfg.extra.map(([f]) => `<td>${esc(f === 'BRAND' || f === 'CATEGORY' ? prettyCat(r[f]) || '—' : (r[f] ?? '—'))}</td>`).join('')}
-        <td class="num">${Number(r.CARD_COUNT || 0).toLocaleString()}</td>
-        <td><span class="id" data-copy="${esc(id)}" title="Click to copy">${esc(id)}</span></td>
-        <td>${r.CARD_URL ? `<a href="${esc(r.CARD_URL)}" target="_blank" rel="noopener">Open card ↗</a>` : ''}</td>
-      </tr>`; }).join('')}</tbody></table>`;
+      const kv = cfg.extra.map(([f, l]) => { const a = fv(r, f), b = fv(main, f); return `<div class="${String(a).toLowerCase().trim() !== String(b).toLowerCase().trim() ? 'diff' : ''}" title="${String(a) !== String(b) ? 'Main: ' + esc(b) : 'Same as main'}"><b>${esc(l)}</b><span>${esc(a)}</span></div>`; }).join('')
+        + `<div><b>Cards</b><span>${Number(r.CARD_COUNT || 0).toLocaleString()}</span></div>`;
+      return `<div class="cand${q ? ' is-q' : blocked ? ' is-b' : ''}">
+        <div>${thumbHtml(r, false).replace(/class="thumb"/g, 'class="thumb" style="width:64px;height:90px"').replace(/class="thumb none"/g, 'class="thumb none" style="width:64px;height:90px"')}</div>
+        <div style="min-width:0">
+          <div class="top">
+            <span class="nm">${esc(rowName(v, r))}</span>${v === 'players' || v === 'parallels' ? tcgBadges(r) : ''}
+            ${blocked ? '<span class="score blocked">BLOCKED</span>' : `<span class="score ${exact ? 'exact' : 'fuzzy'}" title="${esc(why)}">${exact ? 'EXACT MATCH' : Math.round(score * 100) + '% MATCH'}</span>`}
+          </div>
+          <div class="kv">${kv}</div>
+          <div class="lk" style="margin-top:8px">${esc(cfg.idLabel)}: <span class="id" data-copy="${esc(id)}" title="Click to copy">${esc(id)}</span>${r.CARD_URL ? ` · <a href="${esc(r.CARD_URL)}" target="_blank" rel="noopener">Open card ↗</a>` : ''}</div>
+        </div>
+        <div class="act">
+          ${q ? `<span class="queued" style="font-size:14px">QUEUED ✓</span><button class="btn ghost small" data-unqueue="${esc(q.qid)}">UNDO</button>`
+              : blocked ? `<span class="why">${esc(blocked)}</span>`
+              : `<button class="btn purple bigm" data-mergeinto="${esc(id)}">MERGE INTO MAIN</button>`}
+        </div>
+      </div>`; }).join('')}</div>`;
   mw.cands = cands; mw.main = main;
 }
 
@@ -1167,7 +1360,7 @@ function mergeFields(v, r) {
   const cfg = VIEWS[v];
   return [[cfg.label, rowName(v, r)], [cfg.idLabel, rowId(v, r)]]
     .concat(cfg.extra.map(([f, l]) => [l, r[f] ?? '—']))
-    .concat([['Cards', Number(r.CARD_COUNT || 0).toLocaleString()], ['8AC', r.ALL_8AC || r.SAMPLE_8AC || '—']]);
+    .concat([['Cards', Number(r.CARD_COUNT || 0).toLocaleString()]]);
 }
 
 function askMerge(fromId) {
@@ -1176,34 +1369,56 @@ function askMerge(fromId) {
   if (why) return toast('Can\'t merge: ' + why);
   pending = { v, left: main, right: dup, into: 'left' };
   $('cmTitle').textContent = 'CONFIRM MERGE ' + TYPE_LABEL[v].toUpperCase();
-  const L = mergeFields(v, main), R = mergeFields(v, dup);
-  const skipDiff = new Set([VIEWS[v].idLabel, 'Cards', '8AC']);
-  const fieldHtml = (rows, other) => rows.map(([l, val], i) =>
-    `<div class="f${!skipDiff.has(l) && String(val) !== String(other[i][1]) ? ' diff' : ''}"><span class="l">${esc(l)}</span><span class="v">${esc(val)}</span></div>`).join('');
-  $('cmLeft').innerHTML = fieldHtml(L, R);
-  $('cmRight').innerHTML = fieldHtml(R, L);
   renderResult();
   $('confirm').classList.add('open');
 }
 
+function pickCard(v, r, other, side) {
+  const cfg = VIEWS[v];
+  const fv = (x, f) => f === 'PARALLEL_TOTAL' ? (x[f] != null && x[f] !== '' ? '/' + x[f] : 'Not numbered') : f === 'BRAND' || f === 'CATEGORY' ? (prettyCat(x[f]) || '—') : (x[f] ?? '—');
+  const rows = [[cfg.idLabel, rowId(v, r), rowId(v, other), true]]
+    .concat(cfg.extra.map(([f, l]) => [l, fv(r, f), fv(other, f)]))
+    .concat([['Cards', Number(r.CARD_COUNT || 0).toLocaleString(), null]]);
+  return `<div class="ph"><span class="side">${side}</span><span class="tag"></span></div>
+    <div class="pimgs">${thumbHtml(r, true)}</div>
+    <div class="nm" title="${esc(rowName(v, r))}">${esc(rowName(v, r))}${v === 'players' || v === 'parallels' ? tcgBadges(r) : ''}</div>
+    <div class="prows">${rows.map(([l, a, b, isId]) => `<div class="crow${!isId && b != null && String(a).toLowerCase() !== String(b).toLowerCase() ? ' diff' : ''}"><b>${esc(l)}</b><span title="${esc(a)}"${isId ? ' class="id"' : ''}>${esc(a)}</span></div>`).join('')}</div>`;
+}
+function renderCompare() {
+  const { v, left, right } = pending;
+  const big = (r, side) => `<div class="cmpcol"><div class="side">${side} · ${esc(rowName(v, r))}</div><div class="cmpimgs">${
+    [['FRONT', r.SAMPLE_FRONT_URL], ['BACK', r.SAMPLE_BACK_URL]].map(([t, u]) => u
+      ? `<figure><img class="thumb" src="${esc(u)}" data-zoom="${esc(u)}" data-lb="${esc(r.SAMPLE_FRONT_URL || '')}|${esc(r.SAMPLE_BACK_URL || '')}" data-lbt="${esc(rowName(v, r))}" alt="${t}" /><figcaption>${t}</figcaption></figure>`
+      : `<figure><span class="thumb none">NO ${t}</span><figcaption>${t}</figcaption></figure>`).join('')}</div></div>`;
+  $('cmCompare').innerHTML = big(left, 'LEFT') + big(right, 'RIGHT');
+}
 function renderResult() {
   const { v, left, right, into } = pending;
   const keep = into === 'left' ? left : right, gone = into === 'left' ? right : left;
   const cfg = VIEWS[v];
   const total = Number(keep.CARD_COUNT || 0) + Number(gone.CARD_COUNT || 0);
-  const statuses = [...new Set([keep.CARD_STATUSES, gone.CARD_STATUSES].filter(Boolean).join(', ').split(/,\s*/).filter(Boolean))].join(', ');
-  const fields = [[cfg.label, rowName(v, keep)], [cfg.idLabel + ' (kept)', rowId(v, keep)]]
-    .concat(cfg.extra.map(([f, l]) => [l, keep[f] ?? '—']))
-    .concat([['Cards after merge', total.toLocaleString()], ['Removed', `${rowName(v, gone)} (${rowId(v, gone)})`]]);
-  $('cmResult').innerHTML = fields.map(([l, val]) => `<div class="f"><span class="l">${esc(l)}</span><span class="v">${esc(val)}</span></div>`).join('');
-  $('cmResultTitle').textContent = `FINAL RESULT — ONE ${TYPE_LABEL[v].toUpperCase()}`;
-  $('cmNote').textContent = `${Number(gone.CARD_COUNT || 0).toLocaleString()} card(s) move from "${rowName(v, gone)}" to "${rowName(v, keep)}", and "${rowName(v, gone)}" goes away. Click a direction to add this merge to your queue, then finish it in admin.`;
-  $('cmLeftTag').className = into === 'left' ? 'main-badge' : 'chip warn';
-  $('cmLeftTag').textContent = into === 'left' ? 'KEPT' : 'MERGED AWAY';
-  $('cmRightTag').className = into === 'right' ? 'main-badge' : 'chip warn';
-  $('cmRightTag').textContent = into === 'right' ? 'KEPT' : 'MERGED AWAY';
-  $('cmIntoLeft').classList.toggle('sel', into === 'left');
-  $('cmIntoRight').classList.toggle('sel', into === 'right');
+  if (!$('cmPickL').dataset.for || $('cmPickL').dataset.for !== rowId(v, left) + '|' + rowId(v, right)) {
+    $('cmPickL').innerHTML = pickCard(v, left, right, 'LEFT');
+    $('cmPickR').innerHTML = pickCard(v, right, left, 'RIGHT');
+    $('cmPickL').dataset.for = rowId(v, left) + '|' + rowId(v, right);
+    renderCompare(); $('cmCompare').hidden = true; $('cmCmpBtn').textContent = 'COMPARE IMAGES ▾';
+  }
+  [['cmPickL', 'left'], ['cmPickR', 'right']].forEach(([id, side]) => {
+    const k = into === side;
+    $(id).classList.toggle('is-keep', k); $(id).classList.toggle('is-gone', !k);
+    $(id).querySelector('.tag').textContent = k ? 'KEEP ✓' : 'MERGE';
+  });
+  $('cmSwL').classList.toggle('on', into === 'left'); $('cmSwR').classList.toggle('on', into === 'right');
+  $('cmArr').textContent = into === 'left' ? '⇐' : '⇒';
+  $('cmMove').textContent = `${Number(gone.CARD_COUNT || 0).toLocaleString()} card${Number(gone.CARD_COUNT) === 1 ? '' : 's'} move ${into}`;
+  const rows = [[cfg.idLabel, rowId(v, keep)]].concat(cfg.extra.map(([f, l]) => [l, f === 'PARALLEL_TOTAL' ? (keep[f] != null && keep[f] !== '' ? '/' + keep[f] : 'Not numbered') : f === 'BRAND' || f === 'CATEGORY' ? (prettyCat(keep[f]) || '—') : (keep[f] ?? '—')]));
+  $('cmResultTitle').textContent = `AFTER — 1 ${TYPE_LABEL[v].toUpperCase()}`;
+  const all = rows.concat([['Cards after merge', total.toLocaleString()]]);
+  $('cmResult').innerHTML = `<div>${thumbHtml(keep, true)}</div>
+    <div><div class="nm">${esc(rowName(v, keep))}${v === 'players' || v === 'parallels' ? tcgBadges(keep) : ''}</div>
+      <div class="agrid">${all.map(([l, val], i) => `<div class="${i === all.length - 1 ? 'tot' : ''}"><b>${esc(l)}</b><span title="${esc(val)}">${esc(val)}</span></div>`).join('')}</div>
+      <div class="mergedin"><span class="mtag">MERGED IN</span><span class="mn">${esc(rowName(v, gone))}</span><span class="id">${esc(rowId(v, gone))}</span><span class="mc">+${Number(gone.CARD_COUNT || 0).toLocaleString()} card${Number(gone.CARD_COUNT) === 1 ? '' : 's'}</span><span class="mg">goes away</span></div></div>`;
+  $('cmGo').textContent = `MERGE ${into === 'left' ? 'RIGHT INTO LEFT ⇐' : 'LEFT INTO RIGHT ⇒'}  ·  KEEP "${rowName(v, keep)}"`;
 }
 
 function confirmMerge(into) {
@@ -1256,6 +1471,7 @@ function ensureRelated(main) {
   ['inserts', 'players', 'parallels'].forEach((v) => {
     const st = state[v];
     if (st.relatedCode === tag) return;
+    if (!st.relatedCode) st.before = { rows: st.rows, filters: st.filters };   // remember the list to go back to
     st.relatedCode = tag; st.filters = filters; st.searched = true; st.na = false; st.error = null;
     if (isDemo()) { st.rows = demoRows(v, filters); return; }
     if (st.allRows) { st.rows = narrowRows(st.allRows.map((r) => ({ ...r })), filters); return; }   // already loaded: no wait
@@ -1349,9 +1565,14 @@ $('mwMainPick').onchange = (e) => { mw.mainId = e.target.value; renderMerge(); }
 $('mwKeep').onclick = () => { store(mergedKey(mw.groupKey), '1'); $('mwOverlay').classList.remove('open'); render(); toast('Marked as reviewed — kept'); };
 $('mwAdmin').addEventListener('click', (e) => { if (isDemo()) { e.preventDefault(); toast('Demo link — real data opens the main in admin'); } });
 $('cmCancel').onclick = () => $('confirm').classList.remove('open');
-$('cmIntoLeft').onclick = () => confirmMerge('left');
-$('cmIntoRight').onclick = () => confirmMerge('right');
-['cmIntoLeft', 'cmIntoRight'].forEach((id) => $(id).addEventListener('mouseenter', () => { pending.into = id === 'cmIntoLeft' ? 'left' : 'right'; renderResult(); }));
+[['cmPickL', 'left'], ['cmPickR', 'right']].forEach(([id, side]) => {
+  $(id).addEventListener('click', (e) => { if (e.target.closest('img.thumb, a')) return; pending.into = side; renderResult(); });
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pending.into = side; renderResult(); } });
+});
+$('cmGo').onclick = () => confirmMerge(pending.into);
+$('cmSwL').onclick = () => { pending.into = 'left'; renderResult(); };
+$('cmSwR').onclick = () => { pending.into = 'right'; renderResult(); };
+$('cmCmpBtn').onclick = () => { const h = !$('cmCompare').hidden; $('cmCompare').hidden = h; $('cmCmpBtn').textContent = h ? 'COMPARE IMAGES ▾' : 'HIDE IMAGES ▴'; };
 const setSeg = (id) => ['segFind', 'queueBtn'].forEach((x) => $(x).classList.toggle('active', x === id));
 $('queueBtn').onclick = () => { renderQueue(); $('qOverlay').classList.add('open'); setSeg('queueBtn'); };
 $('qClose').onclick = () => { $('qOverlay').classList.remove('open'); setSeg('segFind'); };
@@ -1508,7 +1729,7 @@ function compareHtml(p) {
     .concat(v === 'parallels' ? [['Total', r.PARALLEL_TOTAL ?? '—'], ['On', `${r.PLAYER_NAME} · ${r.INSERT_NAME}`]] : [])
     .concat(v === 'sets' ? [['Set ID', r.SET_ID || '—'], ['Year', r.YEAR || '—'], ['Label name', r.LABEL_SET_NAME || '—']] : [])
     .concat((v === 'players' || v === 'parallels') && (isTcg(main) || isTcg(other)) ? [['Edition', r.EDITION || '—'], ['Shadowless', yes(r.SHADOWLESS) ? 'Yes' : 'No'], ['Full art', yes(r.FULL_ART) ? 'Yes' : 'No'], ['Rarity', r.RARITY || '—'], ['Holo', r.HOLO || '—']] : [])
-    .concat([['Cards', Number(r.CARD_COUNT || 0).toLocaleString()], ['8AC', r.ALL_8AC || r.SAMPLE_8AC || '—']]);
+    .concat([['Cards', Number(r.CARD_COUNT || 0).toLocaleString()]]);
   const A = fields(main), B = fields(other);
   const side = (rows, other_, lab, cls, r) => `<div><div style="margin-bottom:8px"><span class="lab ${cls}">${lab}</span></div><div style="margin-bottom:10px">${thumbHtml(r, true)}</div>
     ${rows.map(([l, val], i) => `<div class="f${l !== VIEWS[v].idLabel && String(val) !== String(other_[i][1]) ? ' d' : ''}"><span>${esc(l)}</span><span>${esc(val)}</span></div>`).join('')}
@@ -1534,8 +1755,8 @@ function renderPlan() {
         <div class="small">${sel} / ${rows.length} selected${rows.length - ok ? ` · <span style="color:var(--bad)">${rows.length - ok} blocked</span>` : ''}</div>
         <button class="btn small" type="button" data-selall="${v}" ${ok ? '' : 'disabled'}>SELECT ALL</button>
         <button class="btn ghost small" type="button" data-clrall="${v}" ${sel ? '' : 'disabled'}>CLEAR ALL</button>
-        <button class="btn small sec-merge" type="button" data-secmerge="${v}" ${sel ? '' : 'disabled'} style="background:rgb(var(--c-${v})) !important;border-color:rgb(var(--c-${v})) !important;color:#000 !important;font-weight:800">MERGE ${PLAN_NAME[v]} (${sel})</button>
-        ${isSuper() ? `<button class="btn ghost small" type="button" data-manual="${v}" style="color:#ffd166 !important;border-color:#8a6d1f !important">+ MANUAL MERGE</button>` : ''}
+        <button class="btn small sec-merge" type="button" data-secmerge="${v}" ${sel ? '' : 'disabled'} style="--pc:var(--c-${v})">MERGE ${PLAN_NAME[v]} (${sel})</button>
+        ${isSuper() ? `<button class="btn small c-yellow" type="button" data-manual="${v}">+ MANUAL MERGE</button>` : ''}
       </div><div>`;
     if (st.loading) html += '<div class="note" style="padding:14px">Loading…</div>';
     else if (st.error) html += `<div class="note" style="padding:14px;color:var(--bad)">${esc(st.error)}</div>`;
@@ -1552,7 +1773,7 @@ function renderPlan() {
           ${thumbHtml(p.other)}
           <span class="pnm"><b>${esc(title(v, p.other))}</b><small class="${p.blocked ? 'bad' : ''}">${esc(sub(v, p.other))}</small>${v === 'players' || v === 'parallels' ? tcgBadges(p.other) : ''}</span>
           <span style="font-size:11px;${p.blocked ? 'color:var(--bad);font-weight:700' : 'color:var(--muted)'}">${p.blocked ? '✕ ' : ''}${esc(p.why)}${p.manual ? '<span class="man">MANUAL</span>' : ''}${p.blocked && p.checked ? '<span class="ovr">OVERRIDE</span>' : ''}</span>
-          <span>${p.blocked ? '<span class="score" style="color:var(--bad);border-color:#5a1f1f">BLOCKED</span>' : `<span class="score ${p.exact ? 'exact' : 'fuzzy'}">${p.exact ? 'EXACT' : Math.round(p.score * 100) + '%'}</span>`}</span>
+          <span>${p.blocked ? '<span class="score blocked">BLOCKED</span>' : `<span class="score ${p.exact ? 'exact' : 'fuzzy'}">${p.exact ? 'EXACT' : Math.round(p.score * 100) + '%'}</span>`}</span>
           <button class="btn ghost small" type="button" data-cmp="${v}|${i}">${open ? 'CLOSE ▴' : 'COMPARE ▾'}</button>
         </div>${open ? compareHtml(p) : ''}`;
       });
@@ -1658,7 +1879,12 @@ $('planExport').onclick = () => {
   a.download = `merge-plan-${(plan.setMain.SET_ID || 'set').replace(/\s+/g, '-')}.csv`; a.click();
 };
 function restoreFullLists() {   // after a merge plan, tabs go back to the full list
-  ['inserts', 'players', 'parallels'].forEach((v) => { const st = state[v]; if (st.allRows && st.relatedCode) Object.assign(st, { rows: st.allRows.map((r) => ({ ...r })), filters: {}, relatedCode: null }); });
+  const q = loadQueue().filter((x) => x.status !== 'done');
+  ['inserts', 'players', 'parallels'].forEach((v) => {
+    const st = state[v]; if (!st.relatedCode || !st.before) return;
+    const gone = new Set(q.filter((x) => x.type === v).map((x) => x.fromId));   // merged in the plan → stay hidden
+    Object.assign(st, { rows: st.before.rows.filter((r) => !gone.has(rowId(v, r))), filters: st.before.filters || {}, relatedCode: null, before: null });
+  });
   updateBadges();
 }
 $('planClose').onclick = () => { $('planOverlay').classList.remove('open'); restoreFullLists(); showView(view); };
@@ -1685,6 +1911,16 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
   const [f, b] = t.dataset.lb.split('|');
   $('zoom').style.display = 'none';
+  const inConfirm = t.closest('#confirm') && pending;
+  $('lbImgs').classList.toggle('four', !!inConfirm);
+  if (inConfirm) {   // Confirm Merge: show both sides big, side by side
+    const { v, left, right, into } = pending;
+    const grp = (r, side, k) => `<div class="grp ${k ? 'k' : 'g'}"><span class="${k ? 'chip' : 'chip'}" style="${k ? '' : 'color:#b9a6ff !important;background:rgba(139,92,246,.18) !important'}">${side} · ${k ? 'KEEP ✓' : 'MERGE'}</span><div class="pair">${[[r.SAMPLE_FRONT_URL, 'FRONT'], [r.SAMPLE_BACK_URL, 'BACK']].filter(([u]) => u).map(([u, l]) => `<figure><img src="${esc(u)}" alt="${l}" /><figcaption>${l}</figcaption></figure>`).join('')}</div><div style="font-weight:800">${esc(rowName(v, r))} · ${Number(r.CARD_COUNT || 0).toLocaleString()} cards</div></div>`;
+    $('lbTitle').textContent = 'COMPARE';
+    $('lbImgs').innerHTML = grp(left, 'LEFT', into === 'left') + grp(right, 'RIGHT', into === 'right');
+    $('lb').classList.add('open');
+    return;
+  }
   $('lbTitle').textContent = t.dataset.lbt || '';
   $('lbImgs').innerHTML = [[f, 'FRONT'], [b, 'BACK']].filter(([u]) => u).map(([u, l]) => `<figure><img src="${esc(u)}" alt="${l}" /><figcaption>${l}</figcaption></figure>`).join('');
   $('lb').classList.add('open');
