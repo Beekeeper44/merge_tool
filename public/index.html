@@ -557,6 +557,29 @@
   .mm-sum > div { position: relative; padding-right: 40px !important; }
   .mm-x { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #3a4a3a; background: transparent; color: #dfe9df; font: inherit; font-size: 12px; cursor: pointer; }
   .mm-x:hover { border-color: var(--p-red); color: var(--p-red); }
+  .mfilter { display: inline-flex; border: 1.5px solid #3a4a3a; border-radius: 999px; overflow: hidden; }
+  .mfilter button { border: 0; background: transparent; color: #dfe9df; font: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; cursor: pointer; }
+  .mfilter button.on { background: rgba(57,255,20,.14); color: var(--neon); }
+  .mhist { border: 1.5px solid var(--neon-dim); border-radius: 12px; background: #0a110a; margin-bottom: 14px; }
+  .mhist h4 { margin: 0; padding: 12px 16px; font-size: 13px; letter-spacing: 1.5px; color: var(--neon); border-bottom: 1px solid var(--line); }
+  .mhist .r { display: grid; grid-template-columns: minmax(0,1.3fr) 30px minmax(0,1.3fr) 110px 190px 150px; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .mhist .r:last-child { border-bottom: 0; }
+  .mhist .r .id { font-size: 12px; display: block; overflow-wrap: anywhere; }
+  .mhist .r .gone b { color: #b9a6ff; }
+  /* Manual Merge: bigger + responsive */
+  #mmOverlay { padding: 2vh 2vw; }
+  .mm-wrap { max-width: min(1700px, 96vw) !important; width: 100%; border-radius: 14px; }
+  .mm-list { max-height: none !important; height: max(340px, calc(100vh - 500px)); }
+  .mm-item { gap: 14px !important; padding: 10px 12px !important; }
+  .mm-item .thumb { width: 60px !important; height: 84px !important; border-radius: 6px; }
+  .mm-item .pnm b { font-size: 16px; } .mm-item .pnm small { font-size: 13px; }
+  .mm-col { padding: 14px !important; }
+  @media (max-width: 900px) {
+    .mm-grid { grid-template-columns: 1fr !important; }
+    .mm-sum { grid-template-columns: 1fr !important; } .mm-sum .arr { display: none; }
+    .mm-list { height: 340px; }
+    .mm-item .thumb { width: 46px !important; height: 64px !important; }
+  }
 </style>
 </head>
 <body>
@@ -611,7 +634,8 @@
     <div class="stat"><b id="sMerged">0</b>marked merged</div>
     <div class="spacer"></div>
     <input type="text" id="quick" placeholder="Search results…" style="min-width:220px" />
-    <label class="toggle"><input type="checkbox" id="hideMerged" checked /> Hide merged</label>
+    <input type="checkbox" id="hideMerged" checked hidden />
+    <div class="mfilter" id="mFilter"><button type="button" data-mf="open" class="on">Hide merged</button><button type="button" data-mf="merged">Show merged</button><button type="button" data-mf="all">All</button></div>
     <button class="btn small c-yellow super-only" id="manualBtn" type="button" title="Super admin: merge any two — even ones not flagged as duplicates">+ MANUAL MERGE</button>
     <button class="btn small" id="refreshBtn" type="button" title="Re-run the searches — finished merges drop off">↻ REFRESH</button>
     <button class="btn ghost small" id="exportBtn" type="button">EXPORT CSV</button>
@@ -769,7 +793,7 @@
 </div>
 
 <div class="overlay" id="mmOverlay" style="z-index:40">
-  <div class="mw" style="max-width:1200px">
+  <div class="mw mm-wrap">
     <div class="mw-head">
       <h2 id="mmTitle">MANUAL MERGE</h2>
       <span class="ovr">SUPER ADMIN</span>
@@ -780,7 +804,7 @@
       <div class="mm-scope" id="mmScopeRow" hidden>
         <label>Set ID <input type="text" id="mmScope" placeholder="" /></label>
         <button class="btn small" id="mmLoad" type="button">LOAD</button>
-        <span class="note">Loads every <span id="mmWhat">parallel</span> in that set (not just duplicates). Click to pick the one to keep and the one to merge in — double-click to deselect.</span>
+        <span class="note">Loads every <span id="mmWhat">parallel</span> in that set (not just duplicates). Click to pick the one to keep and the one to merge in — click again to deselect.</span>
       </div>
       <div class="mm-sum" id="mmSum"></div>
       <div class="mm-grid">
@@ -1123,12 +1147,13 @@ function render() {
   const cfg = VIEWS[view];
   const all = groups();
   const q = $('quick').value.trim().toLowerCase();
-  const hide = $('hideMerged').checked;
+  const mode = mfMode || 'open';   // open | merged | all
   let merged = 0;
   const shown = all.filter((g) => {
     const m = isMerged(g.key);
     if (m) merged++;
-    if (hide && m) return false;
+    if (mode === 'open' && m) return false;
+    if (mode === 'merged' && !m) return false;
     if (q && !g.rows.some((r) => Object.values(r).some((v) => String(v ?? '').toLowerCase().includes(q)))) return false;
     return true;
   });
@@ -1138,10 +1163,19 @@ function render() {
   $('sCards').textContent = all.reduce((s, g) => s + g.cards, 0).toLocaleString();
   $('sMerged').textContent = merged.toLocaleString();
 
-  if (!state[view].rows.length) { $('results').innerHTML = '<div class="msg">No duplicates found for these filters.</div>'; return; }
-  if (!shown.length) { $('results').innerHTML = '<div class="msg">Nothing to show — everything is marked merged or filtered out.</div>'; return; }
+  // merges done in admin from this app (their duplicate is gone from the data)
+  const hist = mode === 'open' ? [] : loadQueue().filter((x) => x.type === view && x.status === 'done' && x.viaApi)
+    .filter((x) => !q || [x.fromName, x.intoName, x.fromId, x.intoId, x.scope].join(' ').toLowerCase().includes(q));
+  const histHtml = hist.length ? `<div class="mhist"><h4>✓ MERGED IN ADMIN · ${hist.length}</h4>${hist.map((x) => `<div class="r">
+      <div class="gone"><b>${esc(x.fromName)}</b><span class="id">${esc(x.fromId)}</span></div><div style="color:var(--neon);font-weight:800">→</div>
+      <div><b>${esc(x.intoName)}</b><span class="id">${esc(x.intoId)}</span></div>
+      <div>${Number(x.fromCards || 0).toLocaleString()} card${Number(x.fromCards) === 1 ? '' : 's'} moved</div>
+      <div>${new Date(x.doneAt || x.at).toLocaleString()}</div>
+      <div style="text-align:right">${x.manual ? '<span class="man">MANUAL</span> ' : ''}${x.adminUrl ? `<a href="${esc(x.adminUrl)}" target="_blank" rel="noopener">Open in admin ↗</a>` : ''}</div></div>`).join('')}</div>` : '';
+  if (!state[view].rows.length && !hist.length) { $('results').innerHTML = '<div class="msg">No duplicates found for these filters.</div>'; return; }
+  if (!shown.length) { $('results').innerHTML = histHtml || `<div class="msg">${mode === 'merged' ? 'Nothing merged yet.' : 'Nothing to show — everything is marked merged or filtered out.'}</div>`; return; }
 
-  $('results').innerHTML = shown.slice(0, 500).map((g) => {
+  $('results').innerHTML = histHtml + shown.slice(0, 500).map((g) => {
     const first = g.rows[0];
     const title = cfg.title(first).filter(Boolean).map((t, i) => i === 0 ? `<span class="cat">${esc(prettyCat(t))}</span>` : esc(t)).join('<span class="sep">›</span>');
     const m = isMerged(g.key);
@@ -1214,6 +1248,9 @@ $('filters').addEventListener('submit', (e) => e.preventDefault());
 $('filters').addEventListener('click', (e) => { if (e.target.closest('#searchBtn')) search(e); });
 $('filters').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); search(e); } });
 $('quick').addEventListener('input', render);
+var mfMode = 'open';
+function setMf(m) { mfMode = m; $('hideMerged').checked = m === 'open'; document.querySelectorAll('#mFilter [data-mf]').forEach((b) => b.classList.toggle('on', b.dataset.mf === m)); render(); }
+$('mFilter').addEventListener('click', (e) => { const b = e.target.closest('[data-mf]'); if (b) setMf(b.dataset.mf); });
 $('hideMerged').addEventListener('change', render);
 $('exportBtn').addEventListener('click', exportCsv);
 async function refreshAll() {
@@ -1226,7 +1263,7 @@ async function refreshAll() {
     try { st.rows = await fetchRows(v, st.filters); st.error = null; } catch (err) { st.error = err.message; }
   }));
   // anything marked merged or fully merged drops off the list
-  $('hideMerged').checked = true;
+  mfMode = 'open'; $('hideMerged').checked = true; document.querySelectorAll('#mFilter [data-mf]').forEach((b) => b.classList.toggle('on', b.dataset.mf === 'open'));
   btn.disabled = false; btn.textContent = '↻ REFRESH';
   updateBadges(); showView(view);
   toast(isDemo() ? 'Refreshed — merged groups removed' : 'Refreshed from Metabase — finished merges removed');
@@ -2239,10 +2276,9 @@ $('mmOverlay').addEventListener('click', (e) => {
   if (!it || it.classList.contains('dis')) return;
   const [side, ...idp] = it.dataset.mm.split('|'); const id = idp.join('|');
   const r = mm.rows.find((x) => rowId(mm.v, x) === id);
-  const now = Date.now(), dbl = mmLastClick.key === it.dataset.mm && now - mmLastClick.t < 450;
-  mmLastClick = { key: it.dataset.mm, t: dbl ? 0 : now };
-  if (dbl) { if (side === 'a') mm.a = null; else mm.b = null; renderManual(); return; }   // double-click = deselect
-  if (side === 'a') mm.a = r; else mm.b = r;
+  const cur = side === 'a' ? mm.a : mm.b;
+  const next = cur && rowId(mm.v, cur) === id ? null : r;   // click to select, click again to deselect
+  if (side === 'a') mm.a = next; else mm.b = next;
   renderManual();
 });
 ['mmSearchA', 'mmSearchB'].forEach((id) => $(id).addEventListener('input', renderManual));
