@@ -94,8 +94,8 @@ pars AS (
     COALESCE(ca.card_count, 0)                     AS card_count,
     COALESCE(ca.card_types_using, 0)               AS card_types_using,
     ca.sample_card_id, ca.sample_order_id, ca.card_type_id, ca.player_name, ca.sample_ac,
-    COALESCE(p.par_front, ca.card_front)           AS sample_front,   -- the parallel's own photo first
-    COALESCE(p.par_back,  ca.card_back)            AS sample_back,
+    COALESCE(ca.card_front, p.par_front)           AS sample_front,   -- a real card photo first, the parallel's own photo as backup
+    COALESCE(ca.card_back,  p.par_back)            AS sample_back,
     ca.label_set_name, ca.edition, ca.rarity, ca.full_art, ca.shadowless, ca.card_statuses, ca.all_8ac,
     p.set_uuid || '|' || NVL(p.subset_id, 'no-insert') AS scope_id,
     TRIM(REGEXP_REPLACE(LOWER(NVL(p.parallel_name, '')), '[^a-z0-9]+', ' '))
@@ -130,6 +130,8 @@ SELECT
   p.set_code                                AS "SET_ID",
   p.sample_front                            AS "SAMPLE_FRONT_URL",
   p.sample_back                             AS "SAMPLE_BACK_URL",
+  p.par_front                               AS "PAR_FRONT_URL",     -- backup image if the card photo won't load
+  p.par_back                                AS "PAR_BACK_URL",
   p.sport                                   AS "CATEGORY",
   p.set_name                                AS "SET_NAME",
   p.label_set_name                          AS "LABEL_SET_NAME",

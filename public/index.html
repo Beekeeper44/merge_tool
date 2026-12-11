@@ -539,7 +539,8 @@
   .mm-scope { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
   .mm-scope[hidden] { display: none; }
   .mm-scope label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
-  .mm-scope input { width: 220px; }
+  .mm-scope input[type=text] { width: 220px; }
+  .mm-scope input[type=checkbox] { width: 18px; height: 18px; accent-color: #39ff14; }
   .cm-manual { margin: -4px 0 14px; border: 1.5px solid var(--p-yellow); border-radius: 12px; background: rgba(255,210,63,.07); padding: 10px 14px; font-size: 14px; color: #ffe9a6; }
   .mm-item { border: 1.5px solid transparent !important; padding: 8px 10px !important; }
   .mm-item .radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #3a4a3a; flex: none; display: inline-flex; align-items: center; justify-content: center; }
@@ -572,7 +573,7 @@
   .mm-list { max-height: none !important; height: max(340px, calc(100vh - 500px)); }
   .mm-item { gap: 14px !important; padding: 10px 12px !important; }
   .mm-item .thumb { width: 60px !important; height: 84px !important; border-radius: 6px; }
-  .mm-item .pnm b { font-size: 16px; } .mm-item .pnm small { font-size: 13px; }
+  .mm-item .pnm b { font-size: 16px; display: inline; } .mm-item .pnm small { font-size: 13px; }
   .mm-col { padding: 14px !important; }
   @media (max-width: 900px) {
     .mm-grid { grid-template-columns: 1fr !important; }
@@ -580,6 +581,13 @@
     .mm-list { height: 340px; }
     .mm-item .thumb { width: 46px !important; height: 64px !important; }
   }
+  .mpill { display: inline-flex; margin-left: 10px; vertical-align: middle; border-radius: 999px; border: 1.5px solid currentColor; padding: 1px 9px; font-size: 11px; font-weight: 800; letter-spacing: .5px; }
+  .mpill.exact { color: var(--p-yellow); background: rgba(255,210,63,.1); }
+  .mpill.other { color: #ff9f43; background: rgba(255,159,67,.1); }
+  .mpill.similar { color: var(--p-purple); background: rgba(139,92,246,.16); }
+  .mm-item .pid { display: block; font-size: 11.5px; color: #9fb59f; margin-top: 2px; }
+  .mm-only { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; text-transform: none !important; letter-spacing: 0 !important; flex-direction: row !important; margin-left: 10px; }
+  .mm-stats { font-size: 13px; color: var(--p-yellow); }
 </style>
 </head>
 <body>
@@ -804,7 +812,9 @@
       <div class="mm-scope" id="mmScopeRow" hidden>
         <label>Set ID <input type="text" id="mmScope" placeholder="" /></label>
         <button class="btn small" id="mmLoad" type="button">LOAD</button>
-        <span class="note">Loads every <span id="mmWhat">parallel</span> in that set (not just duplicates). Click to pick the one to keep and the one to merge in — click again to deselect.</span>
+        <label class="mm-only"><input type="checkbox" id="mmOnly" /> Only duplicates &amp; suggestions</label>
+        <span class="mm-stats" id="mmStats"></span>
+        <span class="note" style="flex-basis:100%">Loads every <span id="mmWhat">parallel</span> in that set (not just duplicates). Click to pick the one to keep and the one to merge in — click again to deselect.</span>
       </div>
       <div class="mm-sum" id="mmSum"></div>
       <div class="mm-grid">
@@ -1912,11 +1922,25 @@ function buildPlanRows() {
 }
 
 const thumbHtml = (r, big) => {
-  const one = (url, side) => url
-    ? `<span><img class="thumb${big ? ' big' : ''}" src="${esc(url)}" alt="${side}" data-zoom="${esc(url)}" data-lb="${esc(r.SAMPLE_FRONT_URL || '')}|${esc(r.SAMPLE_BACK_URL || '')}" data-lbt="${esc(r.SET_NAME || '')} · ${esc(r.PLAYER_NAME || r.INSERT_NAME || '')} ${esc(r.PARALLEL_NAME || '')}" />${big ? `<div class="cap">${side.toUpperCase()}</div>` : ''}</span>`
-    : `<span><span class="thumb${big ? ' big' : ''} none">NO ${side.toUpperCase()}</span></span>`;
+  const alt = { front: r.PAR_FRONT_URL, back: r.PAR_BACK_URL };
+  const one = (url, side) => {
+    const backup = alt[side] && alt[side] !== url ? alt[side] : '';
+    const u = url || backup;
+    return u
+      ? `<span><img class="thumb${big ? ' big' : ''}" src="${esc(u)}" alt="${side}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-alt="${esc(url ? backup : '')}" data-zoom="${esc(u)}" data-lb="${esc(r.SAMPLE_FRONT_URL || r.PAR_FRONT_URL || '')}|${esc(r.SAMPLE_BACK_URL || r.PAR_BACK_URL || '')}" data-lbt="${esc(r.SET_NAME || '')} · ${esc(r.PLAYER_NAME || r.INSERT_NAME || '')} ${esc(r.PARALLEL_NAME || '')}" />${big ? `<div class="cap">${side.toUpperCase()}</div>` : ''}</span>`
+      : `<span><span class="thumb${big ? ' big' : ''} none">NO ${side.toUpperCase()}</span>${big ? `<div class="cap">${side.toUpperCase()}</div>` : ''}</span>`;
+  };
   return `<span class="thumbs">${one(r.SAMPLE_FRONT_URL, 'front')}${one(r.SAMPLE_BACK_URL, 'back')}</span>`;
 };
+// an image that won't load: try the backup photo, then show a clear placeholder
+document.addEventListener('error', (e) => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.classList.contains('thumb')) return;
+  if (im.dataset.alt) { const a = im.dataset.alt; im.dataset.alt = ''; im.src = a; im.dataset.zoom = a; return; }
+  const ph = document.createElement('span');
+  ph.className = im.className + ' none'; ph.textContent = 'NO IMAGE';
+  im.replaceWith(ph);
+}, true);
 
 function sub(v, r) {
   const cards = `${Number(r.CARD_COUNT || 0).toLocaleString()} card${Number(r.CARD_COUNT) === 1 ? '' : 's'}`;
@@ -2201,7 +2225,7 @@ async function loadManualScope() {
     const gone = new Set(loadQueue().filter((x) => x.type === v && ((x.status === 'done' && x.viaApi) || (x.demo && isDemo()))).map((x) => x.fromId));
     mm.rows = rows.filter((r) => { const id = rowId(v, r); if (seen.has(id) || gone.has(id)) return false; seen.add(id); return true; })
       .sort((x, y) => String(rowName(v, x)).localeCompare(String(rowName(v, y))));
-    mm.a = mm.b = null;
+    mm.a = mm.b = null; mm.tagged = false;
     renderManual();
   } catch (err) { $('mmListA').innerHTML = $('mmListB').innerHTML = `<div class="note" style="color:var(--bad)">${esc(err.message)}</div>`; }
 }
@@ -2244,22 +2268,79 @@ function mmSub(v, r) {   // Manual Merge rows: no player name for parallels
   const n = Number(r.CARD_COUNT || 0);
   return `${r.PARALLEL_TOTAL != null && r.PARALLEL_TOTAL !== '' ? '/' + r.PARALLEL_TOTAL : 'no total'} · ${r.INSERT_NAME || 'Base'} · ${n.toLocaleString()} card${n === 1 ? '' : 's'}`;
 }
+// How alike two rows are (Manual Merge suggestions)
+function mmMatch(v, a, b) {
+  if (!a || !b || rowId(v, a) === rowId(v, b)) return null;
+  const na = nameKey(rowName(v, a)), nb = nameKey(rowName(v, b));
+  if (!na || !nb) return null;
+  const code = (x) => String(x ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const ins = (x) => x.INSERT_UUID || nameKey(x.INSERT_NAME) || 'base';
+  const num = (x) => String(x.SET_NUMBER ?? '').toUpperCase().replace(/^#/, '').trim();
+  const sameName = na === nb;
+  // words from the set name (prizm, panini, select…) don't count: "Ice Prizm" ≈ "Ice" in Panini Prizm
+  const setWords = new Set(nameKey(`${a.SET_NAME || ''} ${b.SET_NAME || ''} panini topps`).split(' ').filter((w) => w.length > 2 && !/^\d/.test(w)));
+  const core = (n) => n.split(' ').filter((w) => !setWords.has(w)).join(' ') || n;
+  const ca0 = core(na), cb0 = core(nb);
+  const wa = ca0.split(' '), wb = cb0.split(' ');
+  const contained = wa.every((w) => wb.includes(w)) || wb.every((w) => wa.includes(w));   // "ice" ⊂ "green ice"
+  let sc = ca0 === cb0 ? .9 : Math.max(similarity(ca0, cb0), contained ? .68 : 0);
+  if (v === 'sets') {
+    const ca = code(a.SET_ID), cb = code(b.SET_ID);
+    if (ca && ca === cb) return { kind: 'exact', score: 1, label: 'SAME SET ID' };
+    if (sameName) return { kind: 'exact', score: .97, label: 'SAME NAME' };
+    if (ca && cb) sc -= .1;
+  } else if (v === 'inserts') {
+    const ca = code(a.INSERT_ID), cb = code(b.INSERT_ID);
+    if (sameName && ca === cb) return { kind: 'exact', score: 1, label: 'EXACT DUPLICATE' };
+    if (sameName) return { kind: 'other', score: .95, label: 'SAME NAME · OTHER INSERT ID' };
+    if (ca && ca === cb) { sc += .15; }
+  } else if (v === 'players') {
+    const sameNum = num(a) && num(a) === num(b), sameIns = ins(a) === ins(b);
+    if (sameName && sameNum) return sameIns ? { kind: 'exact', score: 1, label: 'EXACT DUPLICATE' } : { kind: 'other', score: .95, label: 'SAME PLAYER + # · OTHER INSERT' };
+    if (!sameNum) return null;   // a different card # is a different card
+    if (!sameIns) sc -= .1;
+  } else {   // parallels
+    const sameTotal = String(a.PARALLEL_TOTAL ?? '') === String(b.PARALLEL_TOTAL ?? ''), sameIns = ins(a) === ins(b);
+    if (sameName && sameTotal) return sameIns ? { kind: 'exact', score: 1, label: 'EXACT DUPLICATE' } : { kind: 'other', score: .95, label: 'SAME NAME · OTHER INSERT' };
+    if (!sameTotal) sc -= .25;
+    if (!sameIns) sc -= .1;
+  }
+  sc = Math.min(sc, .94);
+  return sc >= .6 ? { kind: 'similar', score: sc, label: `SIMILAR ${Math.round(sc * 100)}%` } : null;
+}
 function renderManual() {
   const v = mm.v;
   const item = (r, side) => {
     const id = rowId(v, r);
     const sel = (side === 'a' ? mm.a : mm.b) && rowId(v, side === 'a' ? mm.a : mm.b) === id;
     const dis = (side === 'a' ? mm.b : mm.a) && rowId(v, side === 'a' ? mm.b : mm.a) === id;
-    return `<div class="mm-item${sel ? ' sel' : ''}${dis ? ' dis' : ''}${side === 'b' ? ' b' : ''}" data-mm="${side}|${esc(id)}"><span class="radio"></span>${thumbHtml(r)}<span class="pnm"><b>${esc(title(v, r))}</b><small>${esc(mmSub(v, r))}</small>${v === 'players' || v === 'parallels' ? tcgBadges(r) : ''}</span></div>`;
+    const m = r._m;
+    const pill = m ? `<span class="mpill ${m.kind}">${m.label}</span>` : (side === 'a' ? mm.b : mm.a) ? '' : r._dupN ? `<span class="mpill exact">DUPLICATE ×${r._dupN + 1}</span>` : r._sugN ? `<span class="mpill similar">POSSIBLE MATCH</span>` : '';
+    return `<div class="mm-item${sel ? ' sel' : ''}${dis ? ' dis' : ''}${side === 'b' ? ' b' : ''}" data-mm="${side}|${esc(id)}"><span class="radio"></span>${thumbHtml(r)}<span class="pnm"><b>${esc(title(v, r))}</b>${pill}<small>${esc(mmSub(v, r))}</small><small class="pid">${esc(id)}</small>${v === 'players' || v === 'parallels' ? tcgBadges(r) : ''}</span></div>`;
   };
   const list = (side) => {
     const q = $(side === 'a' ? 'mmSearchA' : 'mmSearchB').value.trim().toLowerCase();
     // word-start match on the name (or player / ID): "ice" finds "Ice Prizm" and "Blue Ice", not "Choice"
-    const rows = mm.rows.filter((r) => !q || wordsMatch(rowName(v, r), q) || String(rowId(v, r)).toLowerCase().startsWith(q));
+    const other = side === 'a' ? mm.b : mm.a;
+    let rows = mm.rows.filter((r) => !q || wordsMatch(rowName(v, r), q) || String(rowId(v, r)).toLowerCase().startsWith(q))
+      .map((r) => Object.assign(r, { _m: other ? mmMatch(v, other, r) : null }));
+    if ($('mmOnly').checked) rows = rows.filter((r) => (other ? r._m : (r._dupN || r._sugN)) || (other && rowId(v, r) === rowId(v, other)));
+    if (other) rows = rows.slice().sort((x, y) => ((y._m ? y._m.score : 0) - (x._m ? x._m.score : 0)));   // best matches for your pick on top
     return rows.slice(0, 300).map((r) => item(r, side)).join('') || '<div class="note">No matches.</div>';
   };
   const one = (r, k, side) => r ? `<button class="mm-x" type="button" data-mmclear="${side}" title="Deselect">✕</button><b>${esc(title(v, r))}</b> · ${esc(mmSub(v, r))}<div class="id" style="font-size:12px">${esc(rowId(v, r))}</div>` : `<span class="note">${k}</span>`;
   $('mmSum').innerHTML = `<div class="k${mm.a ? ' on' : ''}"><b class="l">KEEP</b>${one(mm.a, 'Click one on the left', 'a')}</div><div class="arr">⇐</div><div class="g${mm.b ? ' on' : ''}"><b class="l">MERGE IN — GOES AWAY</b>${one(mm.b, 'Click one on the right', 'b')}</div>`;
+  // tag every row: exact duplicates / possible matches inside this set
+  if (!mm.tagged) {
+    mm.rows.forEach((r) => { r._dupN = 0; r._sugN = 0; });
+    for (let i = 0; i < mm.rows.length; i++) for (let j = i + 1; j < mm.rows.length; j++) {
+      const m = mmMatch(v, mm.rows[i], mm.rows[j]); if (!m) continue;
+      if (m.kind === 'exact' || m.kind === 'other') { mm.rows[i]._dupN++; mm.rows[j]._dupN++; } else { mm.rows[i]._sugN++; mm.rows[j]._sugN++; }
+    }
+    mm.tagged = true;
+    const nd = mm.rows.filter((r) => r._dupN).length, ns = mm.rows.filter((r) => !r._dupN && r._sugN).length;
+    $('mmStats').textContent = mm.rows.length ? `${mm.rows.length} loaded · ${nd} exact duplicate${nd === 1 ? '' : 's'} · ${ns} possible match${ns === 1 ? '' : 'es'}` : '';
+  }
   $('mmListA').innerHTML = list('a');
   $('mmListB').innerHTML = list('b');
   const ok = mm.a && mm.b && rowId(v, mm.a) !== rowId(v, mm.b);
@@ -2282,6 +2363,15 @@ $('mmOverlay').addEventListener('click', (e) => {
   renderManual();
 });
 ['mmSearchA', 'mmSearchB'].forEach((id) => $(id).addEventListener('input', renderManual));
+$('mmOnly').addEventListener('change', renderManual);
+['mmSearchA', 'mmSearchB'].forEach((id) => $(id).addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); renderManual();
+  const side = id === 'mmSearchA' ? 'a' : 'b';
+  const items = document.querySelectorAll(`#${side === 'a' ? 'mmListA' : 'mmListB'} [data-mm]:not(.dis)`);
+  if (items.length === 1) items[0].click();   // one match: pick it
+  else if (items.length) items[0].scrollIntoView({ block: 'nearest' });
+}));
 $('mmLoad').onclick = loadManualScope;
 $('mmScope').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadManualScope(); } });
 $('manualBtn').onclick = openManualAny;
