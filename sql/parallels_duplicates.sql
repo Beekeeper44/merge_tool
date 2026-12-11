@@ -55,10 +55,11 @@ par_t AS (           -- admin parallels — one row per parallel, merged-away on
     o:IS_VERIFIED::boolean                         AS verified,
     o:IS_USER_CREATED::boolean                     AS user_created,
     TRY_TO_TIMESTAMP(o:CREATED_AT::string)         AS parallel_created_at
-  FROM (SELECT OBJECT_CONSTRUCT(*) AS o FROM APP_PROD.ADMIN.PARALLELS
-        WHERE NOT COALESCE(_SNOWFLAKE_DELETED, FALSE))
-  WHERE o:MERGER_ID IS NULL                        -- already merged into another parallel
-  QUALIFY ROW_NUMBER() OVER (PARTITION BY o:ID::string ORDER BY o:_SNOWFLAKE_UPDATED_AT::string DESC NULLS LAST) = 1
+  FROM (SELECT o FROM (SELECT OBJECT_CONSTRUCT(*) AS o FROM APP_PROD.ADMIN.PARALLELS
+                       WHERE NOT COALESCE(_SNOWFLAKE_DELETED, FALSE))
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY o:ID::string ORDER BY o:_SNOWFLAKE_UPDATED_AT::string DESC NULLS LAST) = 1)
+  WHERE o:MERGER_ID IS NULL                                   -- already merged into another parallel
+    AND LOWER(COALESCE(o:STATUS::string, '')) <> 'archived'   -- merged away in admin (duplicate is archived)
 ),
 cards_agg AS (       -- cards on each parallel (non-archived)
   SELECT

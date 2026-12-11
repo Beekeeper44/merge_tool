@@ -541,6 +541,22 @@
   .mm-scope label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
   .mm-scope input { width: 220px; }
   .cm-manual { margin: -4px 0 14px; border: 1.5px solid var(--p-yellow); border-radius: 12px; background: rgba(255,210,63,.07); padding: 10px 14px; font-size: 14px; color: #ffe9a6; }
+  .mm-item { border: 1.5px solid transparent !important; padding: 8px 10px !important; }
+  .mm-item .radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #3a4a3a; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  .mm-item.sel .radio { border-color: var(--neon); } .mm-item.sel .radio::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--neon); }
+  .mm-item.sel { border-color: var(--neon) !important; background: rgba(57,255,20,.07) !important; }
+  .mm-item.b.sel { border-color: #b86bff !important; background: rgba(139,92,246,.12) !important; }
+  .mm-item.b.sel .radio { border-color: #b86bff; } .mm-item.b.sel .radio::after { background: #b86bff; }
+  .mm-item .pick-tag { margin-left: auto; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 10px; border: 1.5px solid currentColor; }
+  .mm-sum { display: grid; grid-template-columns: 1fr 40px 1fr; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .mm-sum > div { border: 1.5px dashed #3a4a3a; border-radius: 12px; padding: 10px 12px; min-height: 52px; font-size: 14px; }
+  .mm-sum .k.on { border: 1.5px solid var(--neon); background: rgba(57,255,20,.07); } .mm-sum .g.on { border: 1.5px solid #b86bff; background: rgba(139,92,246,.12); }
+  .mm-sum b.l { display: block; font-size: 11px; letter-spacing: 1.5px; margin-bottom: 3px; } .mm-sum .k b.l { color: var(--neon); } .mm-sum .g b.l { color: #b9a6ff; }
+  .mm-sum .arr { text-align: center; font-size: 26px; color: var(--neon); font-weight: 800; }
+  .mm-item { user-select: none; }
+  .mm-sum > div { position: relative; padding-right: 40px !important; }
+  .mm-x { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #3a4a3a; background: transparent; color: #dfe9df; font: inherit; font-size: 12px; cursor: pointer; }
+  .mm-x:hover { border-color: var(--p-red); color: var(--p-red); }
 </style>
 </head>
 <body>
@@ -764,8 +780,9 @@
       <div class="mm-scope" id="mmScopeRow" hidden>
         <label>Set ID <input type="text" id="mmScope" placeholder="" /></label>
         <button class="btn small" id="mmLoad" type="button">LOAD</button>
-        <span class="note">Loads every <span id="mmWhat">parallel</span> in that set (not just duplicates). Then pick the one to keep and the one to merge in.</span>
+        <span class="note">Loads every <span id="mmWhat">parallel</span> in that set (not just duplicates). Click to pick the one to keep and the one to merge in — double-click to deselect.</span>
       </div>
+      <div class="mm-sum" id="mmSum"></div>
       <div class="mm-grid">
         <div class="mm-col"><h4 style="color:var(--neon)">1 · MAIN — KEEP</h4><input type="text" id="mmSearchA" style="width:100%" placeholder="Search…" /><div class="mm-list" id="mmListA"></div></div>
         <div class="mm-col"><h4 style="color:#e2ccff">2 · MERGING IN — GOES AWAY</h4><input type="text" id="mmSearchB" style="width:100%" placeholder="Search…" /><div class="mm-list" id="mmListB"></div></div>
@@ -1096,6 +1113,8 @@ function groupsFor(v) {
   }
   return [...map.entries()].map(([key, rows]) => {
     rows.sort((a, b) => (b.CARD_COUNT || 0) - (a.CARD_COUNT || 0));
+    // merged group: the emptied duplicate (0 cards) is gone in admin — don't show it
+    if (rows.length > 1 && read(mergedKeyFor(v, key)) === '1') rows = rows.filter((r, i) => i === 0 || Number(r.CARD_COUNT || 0) > 0);
     return { key, rows, cards: rows.reduce((s, r) => s + (Number(r.CARD_COUNT) || 0), 0) };
   }).sort((a, b) => b.cards - a.cards);
 }
@@ -2057,7 +2076,7 @@ document.addEventListener('mousemove', (e) => {
 });
 document.addEventListener('click', (e) => {
   const t = e.target.closest('img[data-lb]');
-  if (!t) return;
+  if (!t || t.closest('#mmOverlay')) return;   // in Manual Merge a click on an image selects the row
   e.stopPropagation();
   const [f, b] = t.dataset.lb.split('|');
   $('zoom').style.display = 'none';
@@ -2141,7 +2160,9 @@ async function loadManualScope() {
   try {
     const rows = await fetchRows(v, { include_all: 'yes', set_id: code });
     const seen = new Set();
-    mm.rows = rows.filter((r) => { const id = rowId(v, r); if (seen.has(id)) return false; seen.add(id); return true; })
+    // hide anything already merged away (in admin, or locally in demo)
+    const gone = new Set(loadQueue().filter((x) => x.type === v && ((x.status === 'done' && x.viaApi) || (x.demo && isDemo()))).map((x) => x.fromId));
+    mm.rows = rows.filter((r) => { const id = rowId(v, r); if (seen.has(id) || gone.has(id)) return false; seen.add(id); return true; })
       .sort((x, y) => String(rowName(v, x)).localeCompare(String(rowName(v, y))));
     mm.a = mm.b = null;
     renderManual();
@@ -2180,19 +2201,28 @@ async function openManual(v) {
     renderManual();
   } catch (err) { $('mmListA').innerHTML = $('mmListB').innerHTML = `<div class="note" style="color:var(--bad)">${esc(err.message)}</div>`; }
 }
+let mmLastClick = { key: '', t: 0 };
+function mmSub(v, r) {   // Manual Merge rows: no player name for parallels
+  if (v !== 'parallels') return sub(v, r);
+  const n = Number(r.CARD_COUNT || 0);
+  return `${r.PARALLEL_TOTAL != null && r.PARALLEL_TOTAL !== '' ? '/' + r.PARALLEL_TOTAL : 'no total'} · ${r.INSERT_NAME || 'Base'} · ${n.toLocaleString()} card${n === 1 ? '' : 's'}`;
+}
 function renderManual() {
   const v = mm.v;
   const item = (r, side) => {
     const id = rowId(v, r);
     const sel = (side === 'a' ? mm.a : mm.b) && rowId(v, side === 'a' ? mm.a : mm.b) === id;
     const dis = (side === 'a' ? mm.b : mm.a) && rowId(v, side === 'a' ? mm.b : mm.a) === id;
-    return `<div class="mm-item${sel ? ' sel' : ''}${dis ? ' dis' : ''}" data-mm="${side}|${esc(id)}">${thumbHtml(r)}<span class="pnm"><b>${esc(title(v, r))}</b><small>${esc(sub(v, r))}</small>${v === 'players' || v === 'parallels' ? tcgBadges(r) : ''}</span></div>`;
+    return `<div class="mm-item${sel ? ' sel' : ''}${dis ? ' dis' : ''}${side === 'b' ? ' b' : ''}" data-mm="${side}|${esc(id)}"><span class="radio"></span>${thumbHtml(r)}<span class="pnm"><b>${esc(title(v, r))}</b><small>${esc(mmSub(v, r))}</small>${v === 'players' || v === 'parallels' ? tcgBadges(r) : ''}</span></div>`;
   };
   const list = (side) => {
     const q = $(side === 'a' ? 'mmSearchA' : 'mmSearchB').value.trim().toLowerCase();
-    const rows = mm.rows.filter((r) => !q || [title(v, r), sub(v, r), r.PLAYER_NAME, r.INSERT_NAME, r.SET_NAME].join(' ').toLowerCase().includes(q));
+    // word-start match on the name (or player / ID): "ice" finds "Ice Prizm" and "Blue Ice", not "Choice"
+    const rows = mm.rows.filter((r) => !q || wordsMatch(rowName(v, r), q) || String(rowId(v, r)).toLowerCase().startsWith(q));
     return rows.slice(0, 300).map((r) => item(r, side)).join('') || '<div class="note">No matches.</div>';
   };
+  const one = (r, k, side) => r ? `<button class="mm-x" type="button" data-mmclear="${side}" title="Deselect">✕</button><b>${esc(title(v, r))}</b> · ${esc(mmSub(v, r))}<div class="id" style="font-size:12px">${esc(rowId(v, r))}</div>` : `<span class="note">${k}</span>`;
+  $('mmSum').innerHTML = `<div class="k${mm.a ? ' on' : ''}"><b class="l">KEEP</b>${one(mm.a, 'Click one on the left', 'a')}</div><div class="arr">⇐</div><div class="g${mm.b ? ' on' : ''}"><b class="l">MERGE IN — GOES AWAY</b>${one(mm.b, 'Click one on the right', 'b')}</div>`;
   $('mmListA').innerHTML = list('a');
   $('mmListB').innerHTML = list('b');
   const ok = mm.a && mm.b && rowId(v, mm.a) !== rowId(v, mm.b);
@@ -2203,10 +2233,15 @@ function renderManual() {
   $('mmAdd').textContent = mm.standalone ? (why ? 'MERGE ANYWAY →' : 'MERGE THESE TWO →') : why ? 'ADD AS OVERRIDE' : 'ADD TO MERGE PLAN';
 }
 $('mmOverlay').addEventListener('click', (e) => {
+  const cx = e.target.closest('[data-mmclear]');
+  if (cx) { if (cx.dataset.mmclear === 'a') mm.a = null; else mm.b = null; renderManual(); return; }
   const it = e.target.closest('[data-mm]');
-  if (!it || it.classList.contains('dis') || e.target.closest('img.thumb')) return;
+  if (!it || it.classList.contains('dis')) return;
   const [side, ...idp] = it.dataset.mm.split('|'); const id = idp.join('|');
   const r = mm.rows.find((x) => rowId(mm.v, x) === id);
+  const now = Date.now(), dbl = mmLastClick.key === it.dataset.mm && now - mmLastClick.t < 450;
+  mmLastClick = { key: it.dataset.mm, t: dbl ? 0 : now };
+  if (dbl) { if (side === 'a') mm.a = null; else mm.b = null; renderManual(); return; }   // double-click = deselect
   if (side === 'a') mm.a = r; else mm.b = r;
   renderManual();
 });
@@ -2250,7 +2285,8 @@ async function fetchRows(v, filters) {
   const raw = data.cols ? data.data.map((a) => Object.fromEntries(data.cols.map((c, i) => [c, a[i]]))) : (data.rows || []);
   if (data.truncated) toast(`${v}: showing first ${raw.length} rows — narrow with the search`);
   const rows = raw.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [String(k).trim().replace(/[\s-]+/g, '_').toUpperCase(), v])));
-  return narrowRows(applyFmUrls(v, rows), filters);   // never show more than what was searched
+  const gone = new Set(loadQueue().filter((x) => x.type === v && x.status === 'done' && x.viaApi).map((x) => x.fromId));
+  return narrowRows(applyFmUrls(v, rows), filters).filter((r) => !gone.has(rowId(v, r)) && String(r.STATUS || r.PARALLEL_STATUS || '').toLowerCase() !== 'archived');   // never show more than what was searched
 }
 
 function groupCount(v) { return new Set(state[v].rows.map((r) => r.GROUP_KEY)).size; }
