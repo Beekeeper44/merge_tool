@@ -535,6 +535,12 @@
   .cm-status .acts { display: flex; gap: 10px; margin-top: 14px; }
   .cm-status .acts button { border-radius: 999px; padding: 12px 22px; font: inherit; font-weight: 800; cursor: pointer; border: 1.5px solid currentColor; background: transparent; }
   .cm-status .acts .p { color: var(--neon); background: rgba(57,255,20,.1); } .cm-status .acts .g { color: #dfe9df; border-color: #3a4a3a; }
+  .cm-status li.run { color: #d9b3ff; }
+  .mm-scope { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .mm-scope[hidden] { display: none; }
+  .mm-scope label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .mm-scope input { width: 220px; }
+  .cm-manual { margin: -4px 0 14px; border: 1.5px solid var(--p-yellow); border-radius: 12px; background: rgba(255,210,63,.07); padding: 10px 14px; font-size: 14px; color: #ffe9a6; }
 </style>
 </head>
 <body>
@@ -590,6 +596,7 @@
     <div class="spacer"></div>
     <input type="text" id="quick" placeholder="Search results…" style="min-width:220px" />
     <label class="toggle"><input type="checkbox" id="hideMerged" checked /> Hide merged</label>
+    <button class="btn small c-yellow super-only" id="manualBtn" type="button" title="Super admin: merge any two — even ones not flagged as duplicates">+ MANUAL MERGE</button>
     <button class="btn small" id="refreshBtn" type="button" title="Re-run the searches — finished merges drop off">↻ REFRESH</button>
     <button class="btn ghost small" id="exportBtn" type="button">EXPORT CSV</button>
   </div>
@@ -629,6 +636,7 @@
 <div class="cm" id="confirm">
   <div class="box">
     <h3 id="cmTitle">CONFIRM MERGE</h3>
+    <div id="cmManual"></div>
     <div class="sides3">
       <div class="pick" id="cmPickL" role="button" tabindex="0"></div>
       <div class="mid">
@@ -753,6 +761,11 @@
       <button class="btn ghost small" id="mmClose" type="button">CLOSE ✕</button>
     </div>
     <div style="padding:14px">
+      <div class="mm-scope" id="mmScopeRow" hidden>
+        <label>Set ID <input type="text" id="mmScope" placeholder="" /></label>
+        <button class="btn small" id="mmLoad" type="button">LOAD</button>
+        <span class="note">Loads every <span id="mmWhat">parallel</span> in that set (not just duplicates). Then pick the one to keep and the one to merge in.</span>
+      </div>
       <div class="mm-grid">
         <div class="mm-col"><h4 style="color:var(--neon)">1 · MAIN — KEEP</h4><input type="text" id="mmSearchA" style="width:100%" placeholder="Search…" /><div class="mm-list" id="mmListA"></div></div>
         <div class="mm-col"><h4 style="color:#e2ccff">2 · MERGING IN — GOES AWAY</h4><input type="text" id="mmSearchB" style="width:100%" placeholder="Search…" /><div class="mm-list" id="mmListB"></div></div>
@@ -1398,7 +1411,7 @@ function askMerge(fromId) {
   const why = blockReason(v, main, dup);
   if (why) return toast('Can\'t merge: ' + why);
   pending = { v, left: main, right: dup, into: 'left' };
-  cmReset();
+  cmReset(); adminWarm(); $('cmManual').innerHTML = '';
   $('cmTitle').textContent = 'CONFIRM MERGE ' + TYPE_LABEL[v].toUpperCase();
   renderResult();
   $('confirm').classList.add('open');
@@ -1465,6 +1478,12 @@ function cmStatus(kind, title, body, pct, acts) {
   el.innerHTML = `<h4>${title}</h4>${pct === 'ind' ? '<div class="bar"><i class="ind"></i></div>' : pct != null ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}${body || ''}${acts ? `<div class="acts">${acts}</div>` : ''}`;
   $('cmBtns').style.display = 'none';
 }
+function adminWarm() {   // sign in to admin in the background while you look at the merge
+  if (isDemo() || !isSuper()) return;
+  adminConfig();
+  let pin = ''; try { pin = sessionStorage.getItem('dupcheck:pin') || ''; } catch {}
+  fetch('/api/admin-merge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, warm: true }) }).catch(() => {});
+}
 function cmReset() { $('cmStatus').hidden = true; $('cmStatus').innerHTML = ''; $('cmBtns').style.display = ''; }
 function cmFinish() {
   $('confirm').classList.remove('open'); cmReset();
@@ -1485,6 +1504,7 @@ async function confirmMerge(into) {
     intoId: rowId(v, keep), intoName: rowName(v, keep), intoCards: Number(keep.CARD_COUNT || 0),
     adminUrl: keep.FIND_MERGE_URL || keep.CARD_URL || '', at: new Date().toISOString(), status: 'queued', demo: isDemo(),
     groupKey: mw ? mw.groupKey : (gone.GROUP_KEY || ''),
+    manual: !!pending.manual, override: !!pending.override, note: pending.override || '',
   };
   q.unshift(entry); saveQueue(q);
   if (into === 'right' && mw) mw.mainId = rowId(v, keep);
@@ -1496,7 +1516,6 @@ async function confirmMerge(into) {
   if (isDemo()) why = 'Demo data — nothing is sent to admin.';
   else if (!isSuper()) why = 'Turn on Super admin to write merges to admin. It is saved in the Merge queue.';
   else {
-    cmStatus('run', 'CHECKING ADMIN…', '<div class="msg2">Looking up both in admin (read-only).</div>', 'ind');
     const cfg = await adminConfig();
     if (!cfg.auth) why = 'Admin login is not set on the server (ADMIN_API_TOKEN). Saved in the Merge queue.';
     else if (!cfg.configured || !cfg.configured[v]) why = `Writing ${label} merges to admin isn't set up yet. Saved in the Merge queue.`;
@@ -1516,14 +1535,11 @@ async function confirmMerge(into) {
       `<button class="p" type="button" data-cmretry="${esc(entry.qid)}">RETRY</button><button class="g" type="button" data-cmdone>CLOSE</button>`);
   };
   try {
-    const d1 = await callAdmin(true, item);
-    const c = d1.results[0];
-    if (!c || !c.ok) return fail((c && c.error) || 'Check failed', ['fail']);
-    cmStatus('run', 'WRITING TO ADMIN…', steps(['done']) + `<div class="msg2">Merging <b>${esc(rowName(v, gone))}</b> into <b>${esc(rowName(v, keep))}</b>…</div>`, 'ind');
-    const d2 = await callAdmin(false, item);
-    const r = d2.results[0];
+    cmStatus('run', 'WRITING TO ADMIN…', steps(['run', 'run', 'run']) + `<div class="msg2">Merging <b>${esc(rowName(v, gone))}</b> into <b>${esc(rowName(v, keep))}</b>…</div>`, 'ind');
+    const d = await callAdmin(false, item, { check: true });   // one call: check + start + confirm
+    const r = d.results[0];
     if (!r || !r.ok) {
-      const st = r && r.steps && r.steps.length ? ['done', 'done', 'fail'] : ['done', 'fail'];
+      const st = r && r.checkFailed ? ['fail'] : r && r.steps && r.steps.length ? ['done', 'done', 'fail'] : ['done', 'fail'];
       return fail((r && (r.error || `HTTP ${r.status} ${r.response || ''}`)) || 'Admin did not answer', st);
     }
     const qq = loadQueue(); const e = qq.find((x) => x.qid === entry.qid);
@@ -1714,10 +1730,10 @@ $('qReset').onclick = async () => {
 // ---- Send queued merges to the admin API (super admin, live data only) ----
 const RUN_ORDER = { sets: 0, inserts: 1, players: 2, parallels: 3 };
 function runnable() { return loadQueue().filter((x) => x.status !== 'done' && !x.demo).sort((a, b) => RUN_ORDER[a.type] - RUN_ORDER[b.type] || (a.order || 0) - (b.order || 0)); }
-async function callAdmin(dryRun, list) {
+async function callAdmin(dryRun, list, extra) {
   let pin = ''; try { pin = sessionStorage.getItem('dupcheck:pin') || ''; } catch {}
   const items = (list || runnable()).map((x) => ({ qid: x.qid, type: x.type, fromId: x.fromId, intoId: x.intoId, order: x.order }));
-  const r = await fetch('/api/admin-merge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, dryRun, items }) });
+  const r = await fetch('/api/admin-merge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, dryRun, items, ...(extra || {}) }) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
   return d;
@@ -2103,12 +2119,52 @@ setSuper(isSuper());
 
 // ---------------- MANUAL MERGE (super admin) ----------------
 let mm = null;   // { v, rows, a, b }
+// Manual merge from the results (super admin): any two in a set, duplicates or not
+function openManualAny() {
+  if (!isSuper()) return toast('Super admin only');
+  const v = view;
+  mm = { v, rows: [], a: null, b: null, standalone: true };
+  $('mmTitle').textContent = `MANUAL MERGE · ${PLAN_NAME[v]}`;
+  $('mmWhat').textContent = TYPE_LABEL[v].toLowerCase();
+  $('mmScopeRow').hidden = false;
+  $('mmScope').value = $('startSetId').value.trim() || (state[v].filters && state[v].filters.set_id) || '';
+  $('mmSearchA').value = ''; $('mmSearchB').value = '';
+  $('mmListA').innerHTML = $('mmListB').innerHTML = '<div class="note">Type a Set ID and press LOAD.</div>';
+  $('mmWarn').innerHTML = ''; $('mmPick').textContent = ''; $('mmAdd').disabled = true; $('mmAdd').textContent = 'MERGE THESE TWO →';
+  $('mmOverlay').classList.add('open');
+  if ($('mmScope').value) loadManualScope(); else setTimeout(() => $('mmScope').focus(), 50);
+}
+async function loadManualScope() {
+  const v = mm.v, code = $('mmScope').value.trim();
+  if (!code) return toast('Type a Set ID');
+  $('mmListA').innerHTML = $('mmListB').innerHTML = '<div class="note">Loading…</div>';
+  try {
+    const rows = await fetchRows(v, { include_all: 'yes', set_id: code });
+    const seen = new Set();
+    mm.rows = rows.filter((r) => { const id = rowId(v, r); if (seen.has(id)) return false; seen.add(id); return true; })
+      .sort((x, y) => String(rowName(v, x)).localeCompare(String(rowName(v, y))));
+    mm.a = mm.b = null;
+    renderManual();
+  } catch (err) { $('mmListA').innerHTML = $('mmListB').innerHTML = `<div class="note" style="color:var(--bad)">${esc(err.message)}</div>`; }
+}
+function openConfirmPair(v, keep, other, why) {
+  [keep, other].forEach((r) => { if (!state[v].rows.some((x) => rowId(v, x) === rowId(v, r))) state[v].rows.push({ ...r }); });
+  mw = { view: v, groupKey: keep.GROUP_KEY || ('manual:' + rowId(v, keep)), mainId: rowId(v, keep), direct: true };
+  pending = { v, left: keep, right: other, into: 'left', manual: true, override: why || '' };
+  cmReset(); adminWarm();
+  $('cmTitle').textContent = 'CONFIRM MANUAL MERGE ' + TYPE_LABEL[v].toUpperCase();
+  $('cmManual').innerHTML = `<div class="cm-manual">★ Manual merge (super admin)${why ? ` — these are <b>not</b> flagged as duplicates: ${esc(why)}. Check both before merging.` : '.'}</div>`;
+  renderResult();
+  $('confirm').classList.add('open');
+}
 async function openManual(v) {
   if (!isSuper()) return;
+  mm = null;
   const m = plan.setMain;
   const filters = { include_all: 'yes' };
   if (v === 'sets') filters.category = m.CATEGORY; else if (m.SET_ID) filters.set_id = m.SET_ID; else filters.set_contains = m.SET_NAME;
   mm = { v, rows: [], a: null, b: null };
+  $('mmScopeRow').hidden = true;
   $('mmTitle').textContent = `MANUAL MERGE · ${PLAN_NAME[v]}${v === 'sets' ? ' · ' + (m.CATEGORY || '') : ' · ' + (m.SET_ID || m.SET_NAME)}`;
   $('mmSearchA').value = ''; $('mmSearchB').value = '';
   $('mmListA').innerHTML = $('mmListB').innerHTML = '<div class="note">Loading…</div>';
@@ -2144,7 +2200,7 @@ function renderManual() {
   $('mmPick').innerHTML = ok ? `<b>${esc(title(v, mm.b))}</b> → <b style="color:var(--neon)">${esc(title(v, mm.a))}</b> · ${Number(mm.b.CARD_COUNT || 0).toLocaleString()} card(s) move` : 'Pick the one to keep on the left and the one to merge in on the right.';
   $('mmWarn').innerHTML = why ? `<div class="warnbox">⚠ The rules would block this: <b>${esc(why)}</b>. As a super admin you can still add it — it will be marked OVERRIDE. Check both cards first.</div>` : '';
   $('mmAdd').disabled = !ok;
-  $('mmAdd').textContent = why ? 'ADD AS OVERRIDE' : 'ADD TO MERGE PLAN';
+  $('mmAdd').textContent = mm.standalone ? (why ? 'MERGE ANYWAY →' : 'MERGE THESE TWO →') : why ? 'ADD AS OVERRIDE' : 'ADD TO MERGE PLAN';
 }
 $('mmOverlay').addEventListener('click', (e) => {
   const it = e.target.closest('[data-mm]');
@@ -2155,8 +2211,12 @@ $('mmOverlay').addEventListener('click', (e) => {
   renderManual();
 });
 ['mmSearchA', 'mmSearchB'].forEach((id) => $(id).addEventListener('input', renderManual));
+$('mmLoad').onclick = loadManualScope;
+$('mmScope').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadManualScope(); } });
+$('manualBtn').onclick = openManualAny;
 $('mmClose').onclick = $('mmCancel').onclick = () => $('mmOverlay').classList.remove('open');
 $('mmAdd').onclick = () => {
+  if (mm.standalone) { const v = mm.v, a = mm.a, b = mm.b; $('mmOverlay').classList.remove('open'); openConfirmPair(v, a, b, blockReason(v, a, b)); return; }
   const v = mm.v, main = mm.a, other = mm.b;
   const blocked = blockReason(v, main, other);
   // make sure both rows exist in the working data so queueing can apply them

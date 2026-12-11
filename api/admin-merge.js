@@ -71,6 +71,10 @@ module.exports = async (req, res) => {
   const pin = process.env.SUPER_ADMIN_PIN;
   if (!pin || String(body.pin || '') !== pin) return res.status(401).json({ error: 'Super admin PIN required' });
 
+  if (body.warm) {   // opened Confirm Merge: sign in to admin now so MERGE is quick
+    try { if (stReady() && !process.env.ADMIN_API_TOKEN && !process.env.ADMIN_API_COOKIE) await stToken(false); return res.status(200).json({ warm: true }); }
+    catch (e) { return res.status(200).json({ warm: false, error: String(e.message || e) }); }
+  }
   const items = (Array.isArray(body.items) ? body.items : [])
     .filter((x) => x && LEVELS.includes(x.type))
     .sort((a, b) => ORDER[a.type] - ORDER[b.type] || (a.order || 0) - (b.order || 0));
@@ -122,6 +126,16 @@ module.exports = async (req, res) => {
       if (main.mergerId) problems.push('main was already merged into another parallel');
       results.push({ ...r, ok: !problems.length, dryRun: true, check: { main, dup }, error: problems.join('; ') || undefined, requests: st.map((c) => ({ url: fill(c.url, ctx), method: c.method, body: c.body ? fill(c.body, ctx) : undefined })), request: { url: fill(st[0].url, ctx), method: st[0].method, body: fill(st[0].body, ctx) } });
       continue;
+    }
+    if (!body.dryRun && body.check) {   // one call: check both in admin, then write
+      const [main, dup] = await Promise.all([lookup(x.type, x.intoId), lookup(x.type, x.fromId)]);
+      const problems = [];
+      if (main.error) problems.push('main: ' + main.error);
+      if (dup.error) problems.push('duplicate: ' + dup.error);
+      if (main.status === 'archived') problems.push('main is archived');
+      if (dup.status === 'archived') problems.push('duplicate is already archived (merged?)');
+      if (main.mergerId) problems.push('main was already merged into another parallel');
+      if (problems.length) { results.push({ ...r, ok: false, checkFailed: true, check: { main, dup }, error: problems.join('; ') }); break; }
     }
     if (!haveAuth) { results.push({ ...r, ok: false, error: 'Admin is not connected: link SUPERTOKENS_CONNECTION_URI and SUPERTOKENS_API_KEY to this Vercel project (same as ORDER-BOT), then redeploy' }); break; }
     let failed = null; const log = [];
