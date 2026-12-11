@@ -515,6 +515,26 @@
   a:hover { text-decoration-color: #fff; }
   .man { color: #e6ece6 !important; background: rgba(255,255,255,.08) !important; }
   a.btn { text-decoration: none; }
+  /* merge progress / result bar */
+  .cm-status { margin-top: 16px; border-radius: 14px; border: 2px solid var(--line); background: #0b120b; padding: 16px 18px; }
+  .cm-status[hidden] { display: none; }
+  .cm-status.run { border-color: #b86bff; }
+  .cm-status.ok { border-color: var(--neon); background: rgba(57,255,20,.07); }
+  .cm-status.bad { border-color: var(--p-red); background: rgba(255,107,129,.08); }
+  .cm-status.q { border-color: var(--p-yellow); background: rgba(255,210,63,.06); }
+  .cm-status h4 { margin: 0 0 8px; font-size: 18px; letter-spacing: 1.5px; }
+  .cm-status.run h4 { color: #d9b3ff; } .cm-status.ok h4 { color: var(--neon); } .cm-status.bad h4 { color: var(--p-red); } .cm-status.q h4 { color: var(--p-yellow); }
+  .cm-status .bar { height: 10px; border-radius: 999px; background: #1c241c; overflow: hidden; margin: 10px 0; }
+  .cm-status .bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #8e3bd6, #b86bff); transition: width .35s ease; }
+  .cm-status.ok .bar i { background: var(--neon); } .cm-status.bad .bar i { background: var(--p-red); }
+  .cm-status.run .bar i.ind { width: 35% !important; animation: cmind 1.1s ease-in-out infinite; }
+  @keyframes cmind { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+  .cm-status ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.8; }
+  .cm-status li.done::marker { color: var(--neon); } .cm-status li.fail { color: var(--p-red); }
+  .cm-status .msg2 { font-size: 14px; margin-top: 6px; overflow-wrap: anywhere; }
+  .cm-status .acts { display: flex; gap: 10px; margin-top: 14px; }
+  .cm-status .acts button { border-radius: 999px; padding: 12px 22px; font: inherit; font-weight: 800; cursor: pointer; border: 1.5px solid currentColor; background: transparent; }
+  .cm-status .acts .p { color: var(--neon); background: rgba(57,255,20,.1); } .cm-status .acts .g { color: #dfe9df; border-color: #3a4a3a; }
 </style>
 </head>
 <body>
@@ -624,7 +644,8 @@
     <div class="down">↓</div>
     <div class="side" id="cmResultTitle" style="margin-bottom:8px">AFTER — 1 PARALLEL</div>
     <div class="after" id="cmResult"></div>
-    <div class="cm-btns">
+    <div class="cm-status" id="cmStatus" hidden></div>
+    <div class="cm-btns" id="cmBtns">
       <button class="b-go" id="cmGo" type="button">MERGE</button>
       <button class="b-keep" id="cmKeep" type="button" title="Not a duplicate — keep both and mark this group reviewed">NOT A DUPLICATE</button>
       <button class="b-cancel" id="cmCancel" type="button">CANCEL</button>
@@ -1376,6 +1397,7 @@ function askMerge(fromId) {
   const why = blockReason(v, main, dup);
   if (why) return toast('Can\'t merge: ' + why);
   pending = { v, left: main, right: dup, into: 'left' };
+  cmReset();
   $('cmTitle').textContent = 'CONFIRM MERGE ' + TYPE_LABEL[v].toUpperCase();
   renderResult();
   $('confirm').classList.add('open');
@@ -1429,27 +1451,96 @@ function renderResult() {
   $('cmGo').textContent = `MERGE ${into === 'left' ? 'RIGHT INTO LEFT ⇐' : 'LEFT INTO RIGHT ⇒'}  ·  KEEP "${rowName(v, keep)}"`;
 }
 
-function confirmMerge(into) {
+let adminCfg = null;   // GET /api/admin-merge → which levels can be written to admin
+async function adminConfig() {
+  if (adminCfg) return adminCfg;
+  try { const r = await fetch('/api/admin-merge'); adminCfg = r.ok ? await r.json() : { configured: {}, auth: false }; }
+  catch { adminCfg = { configured: {}, auth: false }; }
+  return adminCfg;
+}
+function cmStatus(kind, title, body, pct, acts) {
+  const el = $('cmStatus');
+  el.hidden = false; el.className = 'cm-status ' + kind;
+  el.innerHTML = `<h4>${title}</h4>${pct === 'ind' ? '<div class="bar"><i class="ind"></i></div>' : pct != null ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}${body || ''}${acts ? `<div class="acts">${acts}</div>` : ''}`;
+  $('cmBtns').style.display = 'none';
+}
+function cmReset() { $('cmStatus').hidden = true; $('cmStatus').innerHTML = ''; $('cmBtns').style.display = ''; }
+function cmFinish() {
+  $('confirm').classList.remove('open'); cmReset();
+  if (mw && mw.direct) { mw = null; render(); return; }
+  if (mw) renderMerge(); else render();
+}
+
+async function confirmMerge(into) {
   pending.into = into;
   const { v, left, right } = pending;
   const keep = into === 'left' ? left : right, gone = into === 'left' ? right : left;
   const q = loadQueue();
-  q.unshift({
+  const entry = {
     qid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     type: v, typeLabel: TYPE_LABEL[v],
     scope: VIEWS[v].title(keep).filter(Boolean).join(' › '),
     fromId: rowId(v, gone), fromName: rowName(v, gone), fromCards: Number(gone.CARD_COUNT || 0),
     intoId: rowId(v, keep), intoName: rowName(v, keep), intoCards: Number(keep.CARD_COUNT || 0),
     adminUrl: keep.FIND_MERGE_URL || keep.CARD_URL || '', at: new Date().toISOString(), status: 'queued', demo: isDemo(),
-  });
-  saveQueue(q);
-  applyLocalMerge(v, gone, keep, q[0].qid);
-  $('confirm').classList.remove('open');
-  if (into === 'right') mw.mainId = rowId(v, keep);   // the right one is now the main
-  toast(`Queued: ${rowName(v, gone)} → ${rowName(v, keep)}`);
-  if (mw.direct) { mw = null; render(); return; }
-  renderMerge();
+  };
+  q.unshift(entry); saveQueue(q);
+  if (into === 'right' && mw) mw.mainId = rowId(v, keep);
+  const label = TYPE_LABEL[v].toLowerCase();
+  const done = `<button class="p" type="button" data-cmdone>DONE</button>`;
+
+  // Can this merge be written to admin right now?
+  let why = '';
+  if (isDemo()) why = 'Demo data — nothing is sent to admin.';
+  else if (!isSuper()) why = 'Turn on Super admin to write merges to admin. It is saved in the Merge queue.';
+  else {
+    cmStatus('run', 'CHECKING ADMIN…', '<div class="msg2">Looking up both in admin (read-only).</div>', 'ind');
+    const cfg = await adminConfig();
+    if (!cfg.auth) why = 'Admin login is not set on the server (ADMIN_API_TOKEN). Saved in the Merge queue.';
+    else if (!cfg.configured || !cfg.configured[v]) why = `Writing ${label} merges to admin isn't set up yet. Saved in the Merge queue.`;
+  }
+  if (why) {
+    applyLocalMerge(v, gone, keep, entry.qid);
+    cmStatus('q', 'QUEUED — NOT WRITTEN TO ADMIN', `<div class="msg2"><b>${esc(rowName(v, gone))}</b> → <b>${esc(rowName(v, keep))}</b> is in the Merge queue.</div><div class="msg2">${esc(why)}</div>`, null, done);
+    return;
+  }
+
+  // Live write: 1) check  2) suggest merge  3) confirm merge
+  const item = [{ qid: entry.qid, type: v, fromId: entry.fromId, intoId: entry.intoId, order: 1 }];
+  const steps = (state) => `<ol>${['Check both in admin', `Start merge (suggest ${esc(rowName(v, gone))})`, 'Confirm merge — duplicate archived'].map((t, i) => `<li class="${state[i] || ''}">${t}${state[i] === 'done' ? ' ✓' : state[i] === 'fail' ? ' ✗' : ''}</li>`).join('')}</ol>`;
+  const fail = (msg, st) => {
+    const qq = loadQueue(); const e = qq.find((x) => x.qid === entry.qid); if (e) Object.assign(e, { status: 'failed', error: msg }); saveQueue(qq);
+    cmStatus('bad', '✗ MERGE FAILED IN ADMIN', steps(st) + `<div class="msg2">${esc(msg)}</div><div class="msg2">${st[1] === 'done' ? 'The merge was started in admin but not confirmed — RETRY, or finish it on admin\'s Find Merge page.' : 'Nothing was changed in admin.'} It stays in the Merge queue as FAILED.</div>`, 100,
+      `<button class="p" type="button" data-cmretry="${esc(entry.qid)}">RETRY</button><button class="g" type="button" data-cmdone>CLOSE</button>`);
+  };
+  try {
+    const d1 = await callAdmin(true, item);
+    const c = d1.results[0];
+    if (!c || !c.ok) return fail((c && c.error) || 'Check failed', ['fail']);
+    cmStatus('run', 'WRITING TO ADMIN…', steps(['done']) + `<div class="msg2">Merging <b>${esc(rowName(v, gone))}</b> into <b>${esc(rowName(v, keep))}</b>…</div>`, 'ind');
+    const d2 = await callAdmin(false, item);
+    const r = d2.results[0];
+    if (!r || !r.ok) {
+      const st = r && r.steps && r.steps.length ? ['done', 'done', 'fail'] : ['done', 'fail'];
+      return fail((r && (r.error || `HTTP ${r.status} ${r.response || ''}`)) || 'Admin did not answer', st);
+    }
+    const qq = loadQueue(); const e = qq.find((x) => x.qid === entry.qid);
+    if (e) Object.assign(e, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); saveQueue(qq);
+    const total = Number(keep.CARD_COUNT || 0) + Number(gone.CARD_COUNT || 0);
+    applyLocalMerge(v, gone, keep, entry.qid);
+    cmStatus('ok', `✓ MERGED IN ADMIN — NOW ONE ${TYPE_LABEL[v].toUpperCase()}`, steps(['done', 'done', 'done']) +
+      `<div class="msg2"><b>${esc(rowName(v, keep))}</b> · ${esc(rowId(v, keep))} · <b style="color:var(--neon)">${total.toLocaleString()} cards</b> — ${esc(rowName(v, gone))} is archived.</div>`, 100, done);
+    toast('Merged in admin ✓');
+  } catch (err) { fail(err.message, ['fail']); }
 }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-cmdone]')) { cmFinish(); return; }
+  const rt = e.target.closest('[data-cmretry]');
+  if (rt) {   // drop the failed entry and try again
+    saveQueue(loadQueue().filter((x) => x.qid !== rt.dataset.cmretry));
+    cmReset(); confirmMerge(pending.into);
+  }
+});
 
 // Show the result right away: the duplicate disappears and its cards are added to the kept record.
 function applyLocalMerge(v, gone, keep, qid) {
@@ -1902,6 +1993,7 @@ $('planClose').onclick = () => { $('planOverlay').classList.remove('open'); rest
 // hover zoom + click pop-up (works for every thumbnail in the app)
 document.addEventListener('mouseover', (e) => {
   const t = e.target.closest('img[data-zoom]');
+  if (t && t.closest('.pick, .after')) return;   // Confirm Merge top cards: no hover zoom (Compare images has it)
   if (!t || t.classList.contains('big') && false) return;
   $('zoom').querySelector('img').src = t.dataset.zoom;
   $('zoom').style.display = 'block';
