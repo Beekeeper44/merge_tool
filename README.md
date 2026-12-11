@@ -30,7 +30,12 @@ Pick a tab, filter (e.g. Category `Football`, Set contains `absolute`), press SE
 Each group is one duplicated insert/parallel; the variant with the most cards is marked KEEP.
 Merge the others into it in admin, then click MARK MERGED (saved in this browser only).
 
-## Search
+## Default view
+On open (live) the app loads every possible duplicate for all four levels — sets, inserts, players, parallels —
+with one call per Metabase question (no filters). Each tile shows its group count. ✕ CLEAR SEARCH and ↻ REFRESH reload it.
+Very large results are trimmed to stay under Vercel's 4.5 MB response limit (a toast says so; narrow with the search).
+
+## Search (optional)
 Pick a tile (SET / INSERT / PLAYER / PARALLEL). The search bar under the tiles changes to that tile:
 name, Set ID, Insert ID (not on SET) and Category. Press Return or FIND; ✕ CLEAR SEARCH resets.
 Names match word by word ("silver prizm", "lebron james"); case, dots and extra spaces are ignored.

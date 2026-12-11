@@ -108,7 +108,7 @@ dups AS (
 )
 SELECT
   'https://admin.arenaclub.com/orders/' || g.sample_order_id || '/cards/' || g.sample_card_id AS "CARD_URL",
-  'https://admin.arenaclub.com/find-merge?card=' || g.card_type_id AS "FIND_MERGE_URL",   -- admin Find Merge page for this player
+  'https://admin.arenaclub.com/find-merge?cardType=' || g.card_type_id AS "FIND_MERGE_URL",   -- admin Find Merge page for this player
   si.set_code                     AS "SET_ID",
   g.sample_front AS "SAMPLE_FRONT_URL",
   g.sample_back  AS "SAMPLE_BACK_URL",

@@ -21,7 +21,7 @@
   .tabs { display: flex; gap: 6px; margin-left: 18px; }
   .tab { background: transparent; border: 1px solid var(--line); color: var(--muted); padding: 7px 16px; cursor: pointer; font: inherit; font-weight: 600; letter-spacing: 1px; }
   .tab.active { color: #000; background: var(--neon); border-color: var(--neon); }
-  main { padding: 0 22px 60px; max-width: 1500px; margin: 0 auto; }
+  main { padding: 0 22px 60px; max-width: none; margin: 0 auto; }
   .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; background: var(--panel); border: 1px solid var(--line); padding: 14px; }
   .filters label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
   input[type=text] { background: #050705; border: 1px solid var(--line); color: var(--text); padding: 8px 10px; font: inherit; outline: none; }
@@ -80,6 +80,13 @@
   .start h2 { width: 100%; }
   .start .f-main { flex: 1 1 260px; } .start .f-set { flex: 0 1 200px; } .start .f-ins { flex: 0 1 160px; } .start .f-cat { flex: 0 1 170px; }
   .start-wrap { padding-top: 4px; padding-bottom: 0; }
+  .f-cats { width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cat-lbl { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #eef6ef; margin-right: 4px; }
+  .cat-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cat-pill { border: 1px solid var(--line); background: transparent; color: #eef6ef; font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+  .cat-pill:hover { border-color: var(--neon-dim); }
+  .cat-pill.on { background: rgba(57,255,20,.14); border-color: var(--neon); color: var(--neon); font-weight: 700; }
+  .cat-pill.all.on { background: transparent; }
   .start h2 { grid-column: 1 / -1; margin: 0 0 2px; font-size: 13px; letter-spacing: 2px; color: var(--neon); }
   .start label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
   select { background: #050705; border: 1px solid var(--line); color: var(--text); padding: 8px 10px; font: inherit; outline: none; }
@@ -224,7 +231,7 @@
   /* ================= TAG-BOT look ================= */
   :root { --bg: #050b06; --panel: #0a130b; --panel2: #0d170e; --line: #1c2a1e; --neon: #39FF14; --neon-dim: #1f5c26; --text: #eef6ef; --muted: #d2e9d6; }
   body { background: var(--bg); }
-  .tb-head { position: static; display: flex; align-items: center; gap: 36px; padding: 10px 22px 6px; max-width: 1500px; margin: 0 auto; border: 0; background: transparent; }
+  .tb-head { position: static; display: flex; align-items: center; gap: 36px; padding: 10px 22px 6px; max-width: none; margin: 0 auto; border: 0; background: transparent; }
   .tb-brand { display: flex; align-items: center; gap: 10px; }
   .logo { font-size: 28px !important; font-weight: 800; letter-spacing: 2px; color: var(--neon); text-shadow: none !important; }
   .tb-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 6px; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--neon); }
@@ -238,7 +245,7 @@
   .tab.tile .tl { font-size: 10px; font-weight: 800; letter-spacing: 1px; }
   .tab.tile.active { background: #0b140c; color: var(--neon); border: 2px solid var(--neon); }
   .tab.tile .count { position: absolute; top: 6px; right: 6px; margin: 0; border-radius: 6px; padding: 0 6px; font-size: 10px; border: 1px solid currentColor; background: #050b06; }
-  .tb-wrap { max-width: 1500px; margin: 0 auto; padding: 6px 22px 12px; }
+  .tb-wrap { max-width: none; margin: 0 auto; padding: 6px 22px 12px; }
   .tb-row { margin-bottom: 12px; }
   .seg { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: #070f08; }
   .seg-b { background: transparent; border: 0; color: #cfe3d2; font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
@@ -319,6 +326,8 @@
   .pnm small, .small, .cap, .chip, .score { font-size: 12px !important; }
   .id { color: #d2e9d6 !important; }
   input::placeholder { color: #6f9c78 !important; }
+  .group table td:last-child, .group table th:last-child { white-space: nowrap; }
+  .lnk-set label { display:flex; flex-direction:column; gap:4px; margin-top:10px; font-size:13px; }
 </style>
 </head>
 <body>
@@ -336,10 +345,10 @@
   <form class="start" id="startForm" autocomplete="off">
     <h2 id="startTitle">FIND DUPLICATE SETS</h2>
     <input type="hidden" id="startField" value="set_name" />
+    <div class="f-cats"><span class="cat-lbl">Category</span><div class="cat-pills" id="catPills"></div><input type="hidden" id="startCat" value="" /></div>
     <label class="f-main"><span id="startLabel">Set name</span><input type="text" id="startValue" placeholder="" /></label>
     <label class="f-set">Set ID<input type="text" id="startSetId" placeholder="" /></label>
     <label class="f-ins" id="fIns">Insert ID<input type="text" id="startInsId" placeholder="" /></label>
-    <label class="f-cat">Category<input type="text" id="startCat" placeholder="" /></label>
     <button class="btn" type="button" id="startBtn">FIND</button>
     <button class="btn ghost" type="button" id="startClear">✕ CLEAR SEARCH</button>
   </form>
@@ -351,6 +360,7 @@
       <button class="seg-b" type="button" id="queueBtn">Merge queue <span class="seg-n" id="qCount">0</span></button>
       <button class="seg-b" type="button" id="resetDemo" style="display:none">Reset demo</button>
       <button class="seg-b" type="button" id="superBtn">🔒 Super admin</button>
+      <button class="seg-b" type="button" id="linkBtn">⚙ Admin links</button>
     </div>
   </div>
   <div class="tb-status"><span id="statusText">Sets: <b>Live</b> · Metabase, fresh every search</span> <span class="live" id="statusBadge">LIVE — read only</span><span style="flex:1"></span><span class="sig">Merges are queued here and run in admin</span></div>
@@ -470,6 +480,22 @@
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button class="btn ghost" id="pcCancel" type="button">CANCEL</button>
       <button class="btn purple" id="pcOk" type="button" disabled>QUEUE MERGES</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm" id="linkBox">
+  <div class="box lnk-set" style="max-width:560px">
+    <h3>FIND MERGE LINKS</h3>
+    <div class="note">Admin Find Merge needs the right query parameter for each level. Open Find Merge in admin for a set / insert / player and copy the word after "?" (confirmed: <b>?set=</b>, <b>?subset=</b>, <b>?cardType=</b>, <b>?parallel=</b>). Saved in this browser.</div>
+    <label>Set → ?<input id="lpSets" /></label>
+    <label>Insert → ?<input id="lpInserts" /></label>
+    <label>Player (card type) → ?<input id="lpPlayers" /></label>
+    <label>Parallel → ?<input id="lpParallels" /></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn ghost" id="linkReset" type="button">RESET</button>
+      <button class="btn ghost" id="linkCancel" type="button">CANCEL</button>
+      <button class="btn primary" id="linkOk" type="button">SAVE</button>
     </div>
   </div>
 </div>
@@ -740,7 +766,10 @@ function demoRows(v, filters) { return narrowRows(DEMO_ROWS[v].map((r) => ({ ...
 function narrowRows(rows, filters) {
   for (const [key, val] of Object.entries(filters)) {
     const q = norm(val);
-    if (key === 'sets') {
+    if (key === 'category') {
+      const list = String(val).split(',').map((x) => norm(x)).filter(Boolean);
+      rows = rows.filter((r) => list.some((c) => norm(r.CATEGORY) === c || norm(r.CATEGORY).includes(c)));
+    } else if (key === 'sets') {
       const list = val.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
       rows = rows.filter((r) => list.includes(String(r.SET_NAME).trim().toLowerCase()));
     } else if (key === 'insert_contains' || key === 'parallel_contains' || key === 'player_name' || key === 'set_contains') {
@@ -755,6 +784,16 @@ function narrowRows(rows, filters) {
   return rows.filter((r) => counts.get(r.GROUP_KEY) > 1);
 }
 const isDemo = () => $('demoToggle').checked;
+// Admin Find Merge links, built from each row's ID (editable via ⚙ Admin links)
+const FM_BASE = 'https://admin.arenaclub.com/find-merge';
+const FM_DEFAULT = { sets: 'set', inserts: 'subset', players: 'cardType', parallels: 'parallel' };   // all four confirmed in admin
+const FM_ID = { sets: 'SET_UUID', inserts: 'INSERT_UUID', players: 'CARD_TYPE_ID', parallels: 'PARALLEL_ID' };
+function fmParams() { try { return { ...FM_DEFAULT, ...JSON.parse(localStorage.getItem('dupcheck:fmParams') || '{}') }; } catch { return { ...FM_DEFAULT }; } }
+function fmUrl(v, r) {
+  const id = r[FM_ID[v]] || (v === 'inserts' ? r.SUBSET_ID : null);
+  return id ? `${FM_BASE}?${encodeURIComponent(fmParams()[v])}=${encodeURIComponent(id)}` : (r.FIND_MERGE_URL || '');
+}
+function applyFmUrls(v, rows) { if (!isDemo()) rows.forEach((r) => { r.FIND_MERGE_URL = fmUrl(v, r); }); return rows; }
 
 let view = 'sets';
 const state = Object.fromEntries(Object.keys(VIEWS).map((v) => [v, { rows: [], filters: {} }]));
@@ -1575,6 +1614,16 @@ $('superBtn').onclick = () => {
   $('pinBox').classList.add('open'); setTimeout(() => $('pinInput').focus(), 50);
 };
 $('pinCancel').onclick = () => $('pinBox').classList.remove('open');
+const LP = { sets: 'lpSets', inserts: 'lpInserts', players: 'lpPlayers', parallels: 'lpParallels' };
+$('linkBtn').onclick = () => { const p = fmParams(); Object.entries(LP).forEach(([v, id]) => $(id).value = p[v]); $('linkBox').classList.add('open'); };
+$('linkCancel').onclick = () => $('linkBox').classList.remove('open');
+$('linkReset').onclick = () => Object.entries(LP).forEach(([v, id]) => $(id).value = FM_DEFAULT[v]);
+$('linkOk').onclick = () => {
+  const p = {}; Object.entries(LP).forEach(([v, id]) => { p[v] = $(id).value.trim().replace(/^\?/, '').replace(/=.*$/, '') || FM_DEFAULT[v]; });
+  store('dupcheck:fmParams', JSON.stringify(p));
+  Object.keys(VIEWS).forEach((v) => applyFmUrls(v, state[v].rows));
+  $('linkBox').classList.remove('open'); showView(view); toast('Find merge links updated');
+};
 $('pinInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pinOk').click(); });
 $('pinOk').onclick = async () => {
   try {
@@ -1666,17 +1715,22 @@ const START_MAP = {
 async function fetchRows(v, filters) {
   if (isDemo()) return demoRows(v, filters);
   if (location.protocol === 'file:') throw new Error('Live search only works on the deployed Vercel app (it needs /api/metabase). Open the Vercel link, or turn on DEMO DATA to try it here.');
-  const r = await fetch('/api/metabase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ view: v, filters }) });
+  const send = { ...filters };
+  if (String(send.category || '').includes(',')) delete send.category;   // several categories: load all, narrow here
+  const r = await fetch('/api/metabase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ view: v, filters: send }) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((data.error || `HTTP ${r.status}`) + (data.detail ? '\n' + (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : ''));
   // Metabase may label columns "Card Url" instead of CARD_URL — normalise so the app always finds them
-  const rows = (data.rows || []).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [String(k).trim().replace(/[\s-]+/g, '_').toUpperCase(), v])));
-  return narrowRows(rows, filters);   // never show more than what was searched
+  const raw = data.cols ? data.data.map((a) => Object.fromEntries(data.cols.map((c, i) => [c, a[i]]))) : (data.rows || []);
+  if (data.truncated) toast(`${v}: showing first ${raw.length} rows — narrow with the search`);
+  const rows = raw.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [String(k).trim().replace(/[\s-]+/g, '_').toUpperCase(), v])));
+  return narrowRows(applyFmUrls(v, rows), filters);   // never show more than what was searched
 }
 
 function groupCount(v) { return new Set(state[v].rows.map((r) => r.GROUP_KEY)).size; }
 
 function updateBadges() {
+  renderCatPills();
   document.querySelectorAll('.tab').forEach((t) => {
     const v = t.dataset.view, st = state[v];
     t.classList.toggle('na', !!st.na);
@@ -1725,7 +1779,7 @@ function updateStatus() {
 function renderActiveFilters() {
   const f = state[view].filters || {};
   const LBL = { set_id: 'Set ID', insert_id: 'Insert ID', set_contains: 'Set name', category: 'Category', insert_contains: 'Insert', player_name: 'Player', parallel_contains: 'Parallel', sets: 'Sets', year: 'Year' };
-  const chips = Object.entries(f).filter(([k, v]) => LBL[k] && v).map(([k, v]) => `<span class="chip" style="font-size:12px;padding:4px 10px">${LBL[k]}: <b style="color:#fff">${esc(v)}</b></span>`);
+  const chips = Object.entries(f).filter(([k, v]) => LBL[k] && v).map(([k, v]) => `<span class="chip" style="font-size:12px;padding:4px 10px">${LBL[k]}: <b style="color:#fff">${esc(k === 'category' ? String(v).split(',').map(prettyCat).join(' + ') : v)}</b></span>`);
   const box = $('activeFilters');
   if (!chips.length) { box.style.display = 'none'; return; }
   box.style.display = 'flex';
@@ -1733,10 +1787,11 @@ function renderActiveFilters() {
   $('clearFilters').onclick = clearSearch;
 }
 function clearSearch() {
+  catSel.clear(); renderCatPills();
   ['startValue', 'startSetId', 'startInsId', 'startCat'].forEach((id) => $(id).value = ''); Object.keys(tileVals).forEach((k) => delete tileVals[k]);
   Object.values(state).forEach((st) => Object.assign(st, { rows: [], filters: {}, searched: false, na: false, error: null }));
   const keep = view;
-  if (isDemo()) { loadAllDemo(); showView(keep); } else { updateBadges(); showView(keep); }
+  if (isDemo()) { loadAllDemo(); showView(keep); } else { view = keep; loadAllLive(); }
 }
 function showView(v) {
   view = v;
@@ -1750,13 +1805,16 @@ function showView(v) {
     const f = START_MAP[$('startField').value];
     ['sGroups','sVariants','sCards','sMerged'].forEach((id) => $(id).textContent = '0');
     $('results').innerHTML = `<div class="msg">${esc(f.label)} doesn't apply to ${esc(v)} — check the other tabs.</div>`;
+  } else if (st.loading) {
+    ['sGroups','sVariants','sCards','sMerged'].forEach((id) => $(id).textContent = '0');
+    $('results').innerHTML = `<div class="msg">Loading ${esc(v)} duplicates from Metabase…</div>`;
   } else if (st.error) {
     $('results').innerHTML = `<div class="msg err">${esc(st.error)}</div>`;
   } else if (st.searched || st.rows.length) {
     render();
   } else {
     ['sGroups','sVariants','sCards','sMerged'].forEach((id) => $(id).textContent = '0');
-    $('results').innerHTML = '<div class="msg">Type in the search above and press FIND.</div>';
+    $('results').innerHTML = '<div class="msg">Nothing loaded yet — press ↻ REFRESH or FIND.</div>';
   }
 }
 
@@ -1768,16 +1826,35 @@ const TILE_FORM = {
   parallels: { field: 'parallel', label: 'Parallel name', title: 'FIND DUPLICATE PARALLELS', ins: true },
 };
 const tileVals = {};
+// Category pills — click to pick one or several (Baseball + Basketball…)
+const CAT_DEFAULTS = ['baseball', 'basketball', 'football', 'hockey', 'soccer', 'pokemon', 'one_piece', 'other'];
+const catSel = new Set();
+function renderCatPills() {
+  const found = new Set(CAT_DEFAULTS);
+  Object.values(state).forEach((st) => (st.rows || []).forEach((r) => r.CATEGORY && found.add(String(r.CATEGORY).toLowerCase())));
+  const list = [...found].sort((a, b) => (CAT_DEFAULTS.indexOf(a) + 1 || 99) - (CAT_DEFAULTS.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  $('catPills').innerHTML = `<button type="button" class="cat-pill all${catSel.size ? '' : ' on'}" data-cat="">All</button>` +
+    list.map((c) => `<button type="button" class="cat-pill${catSel.has(c) ? ' on' : ''}" data-cat="${esc(c)}">${esc(prettyCat(c))}</button>`).join('');
+  $('startCat').value = [...catSel].join(',');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.cat-pill'); if (!b) return;
+  const c = b.dataset.cat;
+  if (!c) catSel.clear(); else catSel.has(c) ? catSel.delete(c) : catSel.add(c);
+  renderCatPills();
+  const anything = $('startValue').value.trim() || $('startSetId').value.trim() || $('startInsId').value.trim() || catSel.size;
+  if (anything) runStart(); else clearSearch();
+});
 let formTile = 'sets';
 function syncStartForm(v) {
-  if (v === formTile && $('startField').value === TILE_FORM[v].field) return;
-  tileVals[formTile] = $('startValue').value;
+  const switching = v !== formTile;
+  if (switching) tileVals[formTile] = $('startValue').value;
   formTile = v;
   const t = TILE_FORM[v];
   $('startField').value = t.field;
   $('startLabel').textContent = t.label;
   $('startTitle').textContent = t.title;
-  $('startValue').value = tileVals[v] || '';
+  if (switching) $('startValue').value = tileVals[v] || '';
   $('fIns').style.display = t.ins ? '' : 'none';
   if (!t.ins) $('startInsId').value = '';
 }
@@ -1786,6 +1863,23 @@ $('startBtn').addEventListener('click', runStart);
 $('startClear').addEventListener('click', clearSearch);
 $('startForm').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); runStart(e); } });
 
+// Default view: every possible duplicate at all 4 levels (search is optional, to narrow)
+async function loadAllLive() {
+  if (isDemo()) return loadAllDemo();
+  const views = Object.keys(VIEWS);
+  views.forEach((v) => Object.assign(state[v], { rows: [], filters: {}, searched: false, na: false, error: null, relatedCode: null, loading: true }));
+  updateBadges();
+  $('results').innerHTML = '<div class="msg">Loading every possible duplicate from Metabase — sets, inserts, players, parallels…</div>';
+  await Promise.all(views.map(async (v) => {
+    const st = state[v];
+    try { st.rows = await fetchRows(v, {}); } catch (err) { st.error = err.message; }
+    st.searched = true; st.loading = false;
+    if (isDemo()) return;
+    updateBadges();
+    if (v === view) showView(view);
+  }));
+  if (!isDemo()) { updateBadges(); showView(view); }
+}
 function loadAllDemo() {
   Object.keys(VIEWS).forEach((v) => Object.assign(state[v], { rows: demoRows(v, {}), filters: {}, searched: true, na: false, error: null, relatedCode: null }));   // duplicates only
   updateBadges();
@@ -1806,7 +1900,7 @@ $('demoToggle').addEventListener('change', () => {
   store('dupcheck:demo', isDemo() ? '1' : undefined);
   Object.values(state).forEach((st) => Object.assign(st, { rows: [], searched: false, na: false, error: null }));
   updateBadges();
-  if (isDemo()) loadAllDemo(); else showView(view);
+  if (isDemo()) loadAllDemo(); else loadAllLive();
 });
 renderFilters();
 if (new URLSearchParams(location.search).has('demo') || read('dupcheck:demo') === '1') {
@@ -1818,7 +1912,7 @@ if (new URLSearchParams(location.search).has('demo') || read('dupcheck:demo') ==
   // No live API here (artifact preview, local file) → open with demo data
   const goDemo = () => { if (isDemo()) return; $('demoToggle').checked = true; document.body.classList.add('demo'); updateStatus(); loadAllDemo(); };
   if (location.protocol === 'file:') goDemo();
-  else fetch('/api/role', { method: 'GET' }).then((r) => { if (r.status !== 405) goDemo(); }).catch(goDemo);
+  else fetch('/api/role', { method: 'GET' }).then((r) => { if (r.status !== 405) goDemo(); else loadAllLive(); }).catch(goDemo);
 }
 </script>
 </body>

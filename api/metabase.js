@@ -135,8 +135,23 @@ module.exports = async (req, res) => {
       return;
     }
 
+    // Compact: column list + arrays, long text trimmed, kept under Vercel's 4.5 MB response limit
+    const cols = rows.length ? Object.keys(rows[0]) : [];
+    const trim = (v) => (typeof v === 'string' && v.length > 600 ? v.slice(0, 600) + '…' : v);
+    let data = rows.map((r) => cols.map((c) => trim(r[c])));
+    let truncated = false;
+    const LIMIT = 4_000_000;
+    let size = JSON.stringify(data).length;
+    if (size > LIMIT) {
+      const keep = Math.floor(data.length * (LIMIT / size) * 0.95);
+      // keep whole duplicate groups
+      const gi = cols.indexOf('GROUP_KEY');
+      let n = keep;
+      if (gi >= 0) while (n > 0 && n < data.length && data[n][gi] === data[n - 1][gi]) n--;
+      data = data.slice(0, n); truncated = true;
+    }
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json({ rows });
+    res.status(200).json({ cols, data, total: rows.length, truncated });
   } catch (err) {
     res.status(500).json({ error: 'Request to Metabase failed', detail: String(err) });
   }
