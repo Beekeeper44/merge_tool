@@ -589,6 +589,9 @@
   .mm-item .pid { display: block; font-size: 11.5px; color: #9fb59f; margin-top: 2px; }
   .mm-only { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; text-transform: none !important; letter-spacing: 0 !important; flex-direction: row !important; margin-left: 10px; }
   .mm-stats { font-size: 13px; color: var(--p-yellow); }
+  .pnm small.pid { color: #9fb59f; font-size: 11.5px; cursor: copy; word-break: break-all; }
+  .pnm small.pid:hover { color: #fff; }
+  .pnm small.pid.copied::after { content: '  ✓ copied'; color: #39ff14; }
 </style>
 </head>
 <body>
@@ -1360,6 +1363,11 @@ function similarity(a, b) {            // Dice coefficient on letter pairs, 0..1
 
 let mw = null;   // { view, groupKey, mainId }
 const rowId = (v, r) => String(r[VIEWS[v].idField]);
+function idLine(v, r) {
+  const id = r[VIEWS[v].idField]; if (!id) return '';
+  const lbl = { sets: 'Set', inserts: 'Insert', players: 'Player', parallels: 'Parallel' }[v] || '';
+  return `<small class="pid" data-copy="${esc(String(id))}" title="Click to copy">${lbl} ID ${esc(String(id))}</small>`;
+}
 const rowName = (v, r) => r[VIEWS[v].nameField] || '(blank)';
 
 function loadQueue() { try { return JSON.parse(read('dupcheck:queue') || '[]'); } catch { return []; } }
@@ -1998,10 +2006,10 @@ function renderPlan() {
         html += `<div class="prow${open ? ' open' : ''}${p.blocked ? ' blocked' : ''}${p.blocked && p.checked ? ' override' : ''}${p.manual ? ' manual' : ''}" data-prow="${v}|${i}">
           <input type="checkbox" class="pcb" data-pcb="${v}|${i}" ${p.checked ? 'checked' : ''} ${p.blocked && !isSuper() ? 'disabled title="Blocked"' : ''} />
           ${thumbHtml(p.main)}
-          <span class="pnm"><b>${esc(title(v, p.main))}</b><small>${esc(sub(v, p.main))}</small>${p.main.FIND_MERGE_URL ? `<small><a href="${esc(p.main.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge in admin ↗</a></small>` : ''}${v === 'players' || v === 'parallels' ? tcgBadges(p.main) : ''}</span>
+          <span class="pnm"><b>${esc(title(v, p.main))}</b><small>${esc(sub(v, p.main))}</small>${idLine(v, p.main)}${p.main.FIND_MERGE_URL ? `<small><a href="${esc(p.main.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge in admin ↗</a></small>` : ''}${v === 'players' || v === 'parallels' ? tcgBadges(p.main) : ''}</span>
           <span style="color:rgb(var(--c-${v}));font-size:16px">⇐</span>
           ${thumbHtml(p.other)}
-          <span class="pnm"><b>${esc(title(v, p.other))}</b><small class="${p.blocked ? 'bad' : ''}">${esc(sub(v, p.other))}</small>${v === 'players' || v === 'parallels' ? tcgBadges(p.other) : ''}</span>
+          <span class="pnm"><b>${esc(title(v, p.other))}</b><small class="${p.blocked ? 'bad' : ''}">${esc(sub(v, p.other))}</small>${idLine(v, p.other)}${v === 'players' || v === 'parallels' ? tcgBadges(p.other) : ''}</span>
           <span style="font-size:11px;${p.blocked ? 'color:var(--bad);font-weight:700' : 'color:var(--muted)'}">${p.blocked ? '✕ ' : ''}${esc(p.why)}${p.manual ? '<span class="man">MANUAL</span>' : ''}${p.blocked && p.checked ? '<span class="ovr">OVERRIDE</span>' : ''}</span>
           <span>${p.blocked ? '<span class="score blocked">BLOCKED</span>' : `<span class="score ${p.exact ? 'exact' : 'fuzzy'}">${p.exact ? 'EXACT' : Math.round(p.score * 100) + '%'}</span>`}</span>
           <button class="btn ghost small" type="button" data-cmp="${v}|${i}">${open ? 'CLOSE ▴' : 'COMPARE ▾'}</button>
@@ -2613,6 +2621,13 @@ if (new URLSearchParams(location.search).has('demo') || read('dupcheck:demo') ==
   if (location.protocol === 'file:') goDemo();
   else fetch('/api/role', { method: 'GET' }).then((r) => { if (r.status !== 405) goDemo(); else loadAllLive(); }).catch(goDemo);
 }
+
+document.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-copy]'); if (!c) return;
+  e.stopPropagation();
+  const done = () => { c.classList.add('copied'); setTimeout(() => c.classList.remove('copied'), 1200); };
+  try { navigator.clipboard.writeText(c.dataset.copy).then(done, done); } catch (_) { done(); }
+}, true);
 </script>
 </body>
 </html>
