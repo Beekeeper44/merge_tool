@@ -65,6 +65,10 @@ The Merge queue has **PREVIEW ADMIN CALLS** and **RUN IN ADMIN** (super admin on
 Parallels are built in — the same two calls admin makes (Merge, then Confirm):
 1. `PATCH https://admin-api.arenaclub.com/parallels/{intoId}` `{"suggestedMergeId":"{fromId}"}`
 2. `POST https://admin-api.arenaclub.com/v2/parallels/merge` `{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt","finishedAt"}` → duplicate becomes `archived`.
+
+Players (card types) are built in too — one call, same as admin's Find Merge `?cardType=`:
+`POST https://admin-api.arenaclub.com/v2/card-types/merge` `{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt","finishedAt"}` → 200.
+Sets and inserts still need their requests captured.
 Sets / inserts / players: set `MERGE_<LEVEL>_URL/_METHOD/_BODY` (and `_URL2/_METHOD2/_BODY2` for a confirm step). Placeholders: `{fromId}` `{intoId}` `{startedAt}` `{finishedAt}`.
 Admin sign-in is the same as ORDER-BOT / TAG-BOT: link the shared Vercel variables `SUPERTOKENS_CONNECTION_URI` and `SUPERTOKENS_API_KEY` to this project (optional `ADMIN_SESSION_USER_ID`, default Alan Bailey). Other levels need their request set:
 - `ADMIN_API_TOKEN` — admin API token (or `ADMIN_API_COOKIE` = the Cookie header from an admin-api request, for a short test; it expires) (sent as `ADMIN_API_AUTH_HEADER: ADMIN_API_AUTH_PREFIX + token`, default `Authorization: Bearer …`)

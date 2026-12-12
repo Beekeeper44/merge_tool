@@ -32,7 +32,7 @@ async function stNew() {
 const ORDER = { sets: 0, inserts: 1, players: 2, parallels: 3 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Built-in for parallels — copied from admin's own Find Merge flow:
+// Built-in for parallels + players — copied from admin's own Find Merge flow:
 //   1. Merge click:   PATCH /parallels/<MAIN>   {"suggestedMergeId":"<DUPLICATE>"}
 //   2. Confirm click: POST  /v2/parallels/merge {"mainId","duplicateId","startedAt","finishedAt"}
 //   Result: duplicate gets status "archived", main keeps its ID.
@@ -41,6 +41,10 @@ const BUILT_IN = {
   parallels: [
     { url: `${API}/parallels/{intoId}`, method: 'PATCH', body: '{"suggestedMergeId":"{fromId}"}' },
     { url: `${API}/v2/parallels/merge`, method: 'POST', body: '{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt":"{startedAt}","finishedAt":"{finishedAt}"}' },
+  ],
+  // Players (card types) — admin Find Merge ?cardType= : one call, POST /v2/card-types/merge (200, empty body)
+  players: [
+    { url: `${API}/v2/card-types/merge`, method: 'POST', body: '{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt":"{startedAt}","finishedAt":"{finishedAt}"}' },
   ],
 };
 // Read-only lookups used by DRY RUN to check both IDs in admin (GET, nothing changes)

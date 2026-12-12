@@ -592,6 +592,9 @@
   .pnm small.pid { color: #9fb59f; font-size: 11.5px; cursor: copy; word-break: break-all; }
   .pnm small.pid:hover { color: #fff; }
   .pnm small.pid.copied::after { content: '  ✓ copied'; color: #39ff14; }
+  .pc-prog { margin-top: 12px; font-size: 13px; line-height: 1.6; }
+  .pc-prog .bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-bottom: 8px; }
+  .pc-prog .bar i { display: block; height: 100%; background: #39ff14; transition: width .3s; }
 </style>
 </head>
 <body>
@@ -751,10 +754,11 @@
 
 <div class="confirm" id="planConfirm">
   <div class="box">
-    <h3>QUEUE <span id="pcN">0</span> MERGES?</h3>
+    <h3><span id="pcVerb">QUEUE</span> <span id="pcN">0</span> MERGES<span id="pcWhere"></span>?</h3>
     <div id="pcList" class="note" style="line-height:1.8"></div>
     <div class="note" style="margin-top:10px"><span id="pcOrder">Runs top-down: set → inserts → players → parallels.</span> Type <b id="pcCode"></b> to confirm.</div>
     <input type="text" id="pcInput" style="width:100%;margin-top:8px" placeholder="Type the Set ID" autocomplete="off" />
+    <div id="pcProg" class="pc-prog" hidden></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button class="btn ghost" id="pcCancel" type="button">CANCEL</button>
       <button class="btn purple" id="pcOk" type="button" disabled>QUEUE MERGES</button>
@@ -1693,7 +1697,7 @@ function renderRelated() {
       ${gs.length ? gs.map((g) => {
         const done = read(mergedKeyFor(v, g.key)) === '1';
         const names = [...new Set(g.rows.map((r) => rowName(v, r)))].join(' · ');
-        const sub = v === 'parallels' ? `${g.rows[0].PLAYER_NAME} · ${g.rows[0].INSERT_NAME}` : v === 'players' ? `${g.rows[0].INSERT_NAME || 'Base'} #${g.rows[0].SET_NUMBER || ''}` : '';
+        const sub = v === 'parallels' ? `${g.rows[0].INSERT_NAME || 'Base'}` : v === 'players' ? `${g.rows[0].INSERT_NAME || 'Base'} #${g.rows[0].SET_NUMBER || ''}` : '';
         return `<div class="rel-item"><div class="nm">${esc(names)}<small>${esc(sub)}${sub ? ' · ' : ''}${g.rows.length} variants · ${g.cards.toLocaleString()} cards</small></div>
           ${done ? '<span class="rel-done">MERGED ✓</span>' : `<button class="btn purple small" data-relopen="${esc(v)}|${esc(g.key)}">FIND MERGE</button>`}</div>`;
       }).join('') : '<div class="note">No duplicates 🎉</div>'}</div>`;
@@ -1956,7 +1960,7 @@ function sub(v, r) {
   if (v === 'sets') return `${r.SET_ID || '—'} · ${cards}`;
   if (v === 'inserts') return `Insert ID ${r.INSERT_ID || '—'} · ${cards}`;
   if (v === 'players') return `#${normNum(r.SET_NUMBER)} · ${r.INSERT_NAME || 'Base'} · ${cards}`;
-  return `${r.PARALLEL_TOTAL != null ? '/' + r.PARALLEL_TOTAL : 'no total'} · ${r.PLAYER_NAME} · ${cards}`;
+  return `${r.PARALLEL_TOTAL != null ? '/' + r.PARALLEL_TOTAL : 'no total'} · ${r.INSERT_NAME || 'Base'} · ${cards}`;
 }
 const title = (v, r) => v === 'parallels' ? `${rowName(v, r)}${r.PARALLEL_TOTAL != null ? ' /' + r.PARALLEL_TOTAL : ''}` : rowName(v, r);
 
@@ -1964,7 +1968,7 @@ function compareHtml(p) {
   const { v, main, other } = p;
   const fields = (r) => [['Name', title(v, r)], [VIEWS[v].idLabel, rowId(v, r)]]
     .concat(v === 'players' ? [['Card #', normNum(r.SET_NUMBER)], ['Insert', r.INSERT_NAME || 'Base']] : [])
-    .concat(v === 'parallels' ? [['Total', r.PARALLEL_TOTAL ?? '—'], ['On', `${r.PLAYER_NAME} · ${r.INSERT_NAME}`]] : [])
+    .concat(v === 'parallels' ? [['Total', r.PARALLEL_TOTAL ?? '—'], ['Insert', r.INSERT_NAME || 'Base']] : [])
     .concat(v === 'sets' ? [['Set ID', r.SET_ID || '—'], ['Year', r.YEAR || '—'], ['Label name', r.LABEL_SET_NAME || '—']] : [])
     .concat((v === 'players' || v === 'parallels') && (isTcg(main) || isTcg(other)) ? [['Edition', r.EDITION || '—'], ['Shadowless', yes(r.SHADOWLESS) ? 'Yes' : 'No'], ['Full art', yes(r.FULL_ART) ? 'Yes' : 'No'], ['Rarity', r.RARITY || '—'], ['Holo', r.HOLO || '—']] : [])
     .concat([['Cards', Number(r.CARD_COUNT || 0).toLocaleString()]]);
@@ -2026,7 +2030,7 @@ function renderPlan() {
   $('planSummary').textContent = `${by('sets')} set · ${by('inserts')} inserts · ${by('players')} players · ${by('parallels')} parallels · ${chosen.reduce((s, p) => s + Number(p.other.CARD_COUNT || 0), 0).toLocaleString()} cards move`;
   const nb = all.filter((p) => p.blocked).length;
   $('planBlocked').textContent = nb ? `${nb} blocked` : '';
-  $('planQueue').textContent = `REVIEW & QUEUE ${chosen.length} →`;
+  $('planQueue').textContent = `REVIEW & ${!isDemo() && isSuper() ? 'RUN' : 'QUEUE'} ${chosen.length} →`;
   $('planQueue').disabled = !chosen.length;
 }
 
@@ -2071,7 +2075,14 @@ function openPlanConfirm(only) {
   $('pcCode').textContent = code;
   $('pcList').innerHTML = PLAN_ORDER.map((v) => { const n = ch.filter((p) => p.v === v).length; return n ? `<span style="color:rgb(var(--c-${v}))">●</span> ${PLAN_NAME[v]}: ${n} merge${n > 1 ? 's' : ''}` : ''; }).filter(Boolean).join('<br>');
   $('pcOrder').textContent = only ? `Only ${PLAN_NAME[only].toLowerCase()} are queued — the other sections stay as they are.` : 'Runs top-down: set → inserts → players → parallels.';
-  $('pcInput').value = ''; $('pcOk').disabled = true;
+  plan.live = !isDemo() && isSuper();   // super admin on live data: write straight to admin
+  $('pcVerb').textContent = plan.live ? 'RUN' : 'QUEUE';
+  $('pcWhere').textContent = plan.live ? ' IN ADMIN' : '';
+  $('pcOk').textContent = plan.live ? 'RUN IN ADMIN' : 'QUEUE MERGES';
+  $('pcOk').classList.toggle('c-red', plan.live); $('pcOk').classList.toggle('purple', !plan.live);
+  if (plan.live) $('pcOrder').textContent = (only ? `Only ${PLAN_NAME[only].toLowerCase()}. ` : 'Runs set → inserts → players → parallels, ') + '10 at a time, stops at the first failure. Changes live admin data.';
+  $('pcProg').hidden = true; $('pcInput').style.display = ''; $('pcCancel').textContent = 'CANCEL'; $('pcCancel').disabled = false;
+  $('pcInput').value = ''; $('pcOk').disabled = true; $('pcOk').style.display = '';
   $('planConfirm').classList.add('open');
   setTimeout(() => $('pcInput').focus(), 50);
 }
@@ -2080,6 +2091,7 @@ $('planBody').addEventListener('click', (e) => { const b = e.target.closest('[da
 $('pcInput').addEventListener('input', () => { $('pcOk').disabled = $('pcInput').value.trim().toUpperCase() !== String($('pcCode').textContent).trim().toUpperCase(); });
 $('pcCancel').onclick = () => { $('planConfirm').classList.remove('open'); plan.only = null; };
 $('pcOk').onclick = () => {
+  if (plan.live) return runPlanInAdmin();
   const ch = chosenPairs();
   const q = loadQueue();
   ch.forEach((p, n) => {
@@ -2100,6 +2112,48 @@ $('pcOk').onclick = () => {
   plan.only = null;
   renderPlan();
 };
+// Run the chosen plan merges straight in admin (no queue step), in batches
+const RUN_BATCH = 10;
+async function runPlanInAdmin() {
+  const ch = chosenPairs().slice().sort((a, b) => RUN_ORDER[a.v] - RUN_ORDER[b.v]);
+  const cfg = await adminConfig();
+  const ok = ch.filter((p) => cfg.configured && cfg.configured[p.v]);
+  const skip = ch.filter((p) => !(cfg.configured && cfg.configured[p.v]));
+  const stamp = Date.now().toString(36);
+  const items = ok.map((p, n) => ({ p, qid: stamp + 'r' + n, type: p.v, fromId: rowId(p.v, p.other), intoId: rowId(p.v, p.main), order: n + 1 }));
+  // track every write in the Merge queue history
+  const q = loadQueue();
+  items.forEach(({ p, qid }, n) => q.push({ qid, type: p.v, typeLabel: TYPE_LABEL[p.v], order: n + 1, scope: VIEWS[p.v].title(p.main).filter(Boolean).join(' › '),
+    fromId: rowId(p.v, p.other), fromName: title(p.v, p.other), fromCards: Number(p.other.CARD_COUNT || 0),
+    intoId: rowId(p.v, p.main), intoName: title(p.v, p.main), intoCards: Number(p.main.CARD_COUNT || 0),
+    adminUrl: p.main.FIND_MERGE_URL || '', at: new Date().toISOString(), status: 'running', demo: false, manual: !!p.manual, override: !!(p.blocked && p.checked) }));
+  saveQueue(q);
+  $('pcInput').style.display = 'none'; $('pcOk').style.display = 'none'; $('pcCancel').disabled = true; $('pcProg').hidden = false;
+  const prog = (done, msg, cls) => { $('pcProg').innerHTML = `<div class="bar"><i style="width:${items.length ? Math.round(done / items.length * 100) : 100}%"></i></div><div class="${cls || ''}">${msg}</div>`; };
+  let done = 0, failed = null;
+  const mark = (qid, patch) => { const qq = loadQueue(); const e = qq.find((x) => x.qid === qid); if (e) Object.assign(e, patch); saveQueue(qq); };
+  for (let i = 0; i < items.length && !failed; i += RUN_BATCH) {
+    const batch = items.slice(i, i + RUN_BATCH);
+    prog(done, `Merging ${done + 1}–${Math.min(done + batch.length, items.length)} of ${items.length} in admin…`);
+    try {
+      const d = await callAdmin(false, batch, { check: true });
+      batch.forEach((it) => {
+        const r = (d.results || []).find((x) => x.qid === it.qid);
+        if (r && r.ok) { done++; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
+        else if (!failed) { failed = { it, msg: r ? (r.error || `HTTP ${r.status} ${r.response || ''}`) : 'not run (stopped earlier)' }; mark(it.qid, { status: 'failed', error: failed.msg }); }
+        else mark(it.qid, { status: 'queued', error: 'not run — stopped at an earlier failure' });
+      });
+    } catch (err) { failed = { it: batch[0], msg: err.message }; batch.forEach((it) => mark(it.qid, { status: 'failed', error: err.message })); }
+  }
+  items.slice(done + (failed ? 1 : 0)).forEach((it) => { const e = loadQueue().find((x) => x.qid === it.qid); if (e && e.status === 'running') mark(it.qid, { status: 'queued', error: 'not run — stopped at an earlier failure' }); });
+  let msg = `<b style="color:var(--neon)">✓ ${done} of ${items.length} merged in admin.</b>`;
+  if (failed) msg += `<br><span style="color:var(--bad)">✗ Stopped at ${esc(title(failed.it.p.v, failed.it.p.other))} → ${esc(title(failed.it.p.v, failed.it.p.main))}: ${esc(failed.msg)}</span><br>The rest were not run — they're in the Merge queue.`;
+  if (skip.length) msg += `<br><span style="color:var(--p-yellow)">${skip.length} ${[...new Set(skip.map((p) => PLAN_NAME[p.v].toLowerCase()))].join(' / ')} merge${skip.length > 1 ? 's' : ''} not run — admin writing isn't set up for that level yet.</span>`;
+  prog(done, msg);
+  $('pcCancel').disabled = false; $('pcCancel').textContent = 'CLOSE';
+  renderQueue(); renderPlan(); updateBadges();
+  toast(failed ? `Merged ${done}, stopped at a failure` : `Merged ${done} in admin ✓`);
+}
 function applyMergeRows(v, gone, keep) {
   const k = state[v].rows.find((r) => rowId(v, r) === rowId(v, keep));
   state[v].rows = state[v].rows.filter((r) => rowId(v, r) !== rowId(v, gone));
