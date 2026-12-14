@@ -597,6 +597,53 @@
   .pc-prog .bar i { display: block; height: 100%; background: #39ff14; transition: width .3s; }
   .db-badge { font-size: 11px; font-weight: 800; letter-spacing: .6px; border-radius: 999px; padding: 3px 10px; border: 1.5px solid currentColor; margin-left: 10px; }
   .db-badge.synced { color: #39ff14; background: rgba(57,255,20,.08); } .db-badge.error { color: #ff4d6d; background: rgba(255,77,109,.1); }
+  .copy-btn { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px; padding: 2px 10px; border-radius: 999px; border: 1.5px solid #39ff14; background: rgba(57,255,20,.08);
+    color: #39ff14; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .5px; cursor: pointer; vertical-align: middle; }
+  .copy-btn:hover { background: #39ff14; color: #000; }
+  .copy-btn.copied { background: #39ff14; color: #000; }
+  .masked { -webkit-text-security: disc; text-security: disc; }
+  .pc-list { list-style: none; padding-left: 0 !important; max-height: 38vh; overflow: auto; }
+  .pc-list li { padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,.06); }
+  .pc-list .ic { display: inline-block; width: 18px; text-align: center; font-weight: 800; }
+  .pc-list li.done .ic { color: var(--neon); } .pc-list li.fail, .pc-list li.fail .ic { color: var(--p-red); }
+  .pc-list li.run .ic { color: #d9b3ff; display: inline-block; animation: spin 1s linear infinite; } .pc-list li.run em { color: #d9b3ff; }
+  .pc-list li.wait, .pc-list li.stop { color: #8a958a; }
+  .pc-list .why { font-size: 12.5px; margin-left: 22px; overflow-wrap: anywhere; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* merge plan — tile layout */
+  .plan-sec2 { background: rgba(var(--sc), .10); border: 1.5px solid rgba(var(--sc), .45); border-radius: 16px; padding: 12px 16px 14px; margin-bottom: 12px; }
+  .plan-sec2.empty { padding: 10px 16px; }
+  .plan-sec2 .plan-rail { display: flex; align-items: center; gap: 10px; padding: 0 0 10px; background: none !important; flex-wrap: wrap; }
+  .plan-sec2.empty .plan-rail { padding: 0; }
+  .plan-sec2 .plan-rail b { display: inline; color: rgb(var(--sc)); font-size: 15px; letter-spacing: 2px; }
+  .plan-sec2 .plan-rail .small { margin: 0; font-size: 12px !important; color: var(--muted) !important; }
+  .plan-sec2 .plan-rail .btn { display: inline-flex; margin: 0; width: auto; }
+  .plan-sec2 .plan-rail .sp { flex: 1; }
+  .plan-sec2 .empty-msg { font-size: 13px; margin-left: 6px; }
+  .ppair { display: grid; grid-template-columns: 26px minmax(0,1fr) 150px minmax(0,1fr); gap: 12px; align-items: stretch; padding: 6px 0; cursor: pointer; }
+  .ppair + .ppair { border-top: 1px dashed rgba(255,255,255,.07); padding-top: 12px; margin-top: 6px; }
+  .ppair > .pcb { align-self: center; width: 20px; height: 20px; }
+  .ppair.override .ptile.m { box-shadow: 0 0 0 2px #ffd166; } .ppair.manual .ptile.k { box-shadow: 0 0 0 2px #4dd2ff; }
+  .ptile { border: 1.5px solid #39ff14; border-radius: 12px; background: rgba(8,26,8,.78); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .ptile.m { border-color: #b86bff; background: rgba(24,12,34,.78); }
+  .ptile .ph { padding: 6px 12px; font-size: 11px; font-weight: 800; letter-spacing: 1.4px; color: #39ff14; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .ptile.m .ph { color: #b86bff; }
+  .ptile .pb { display: flex; gap: 14px; padding: 12px; flex: 1; }
+  .ptile .pimg { display: flex; gap: 8px; flex: none; }
+  .ptile .pimg img.thumb, .ptile .pimg .thumb.none { width: 62px !important; height: 86px !important; }
+  .ptile .pnm { min-width: 0; } .ptile .pnm b { font-size: 15px; display: block; } .ptile .pnm small { display: block; font-size: 12.5px; margin-top: 3px; }
+  .pattrs { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; padding: 0 12px 12px; }
+  .pat { padding: 6px 9px; border-radius: 8px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+  .pat i { display: block; font-style: normal; font-size: 9.5px; letter-spacing: 1.2px; font-weight: 800; color: #8a958a; }
+  .pat b { display: block; font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; line-height: 1.25; } .pat b.nil { color: #777; }
+  .pat.dif { background: rgba(255,210,63,.13); border-color: rgba(255,210,63,.6); } .pat.dif i { color: #ffd23f; }
+  .pnote { padding: 7px 12px; font-size: 12.5px; color: #888; background: rgba(0,0,0,.25); border-top: 1px dashed rgba(255,255,255,.08); }
+  .pnote i { font-style: normal; font-size: 10px; letter-spacing: 1px; font-weight: 800; color: #ffd23f; margin-right: 6px; }
+  .pnote.has { color: #ffe9a8; background: rgba(255,210,63,.10); border-top-color: rgba(255,210,63,.45); }
+  .pmid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; text-align: center; }
+  .pmid .arr { font-size: 26px; line-height: 1; }
+  .pmid .why { font-size: 11px; color: var(--muted); } .pmid .why.bad { color: var(--bad); font-weight: 700; } .pmid .dif { color: #ffd23f; }
+  @media (max-width: 1100px) { .ppair { grid-template-columns: 26px 1fr; } .ppair .pmid { grid-column: 2; flex-direction: row; flex-wrap: wrap; } .ppair .ptile.m { grid-column: 2; } .pattrs { grid-template-columns: repeat(3, minmax(0,1fr)); } }
 </style>
 </head>
 <body>
@@ -758,9 +805,9 @@
   <div class="box">
     <h3><span id="pcVerb">QUEUE</span> <span id="pcN">0</span> MERGES<span id="pcWhere"></span>?</h3>
     <div id="pcList" class="note" style="line-height:1.8"></div>
-    <div class="note" style="margin-top:10px"><span id="pcOrder">Runs top-down: set → inserts → players → parallels.</span> Type <b id="pcCode"></b> to confirm.</div>
-    <input type="text" id="pcInput" style="width:100%;margin-top:8px" placeholder="Type the Set ID" autocomplete="off" />
-    <div id="pcProg" class="pc-prog" hidden></div>
+    <div class="note" style="margin-top:10px"><span id="pcOrder">Runs top-down: set → inserts → players → parallels.</span> Type <b id="pcCode"></b> <button type="button" class="copy-btn" data-copy-target="pcCode" title="Copy">⧉ COPY</button> to confirm.</div>
+    <input type="text" id="pcInput" name="merge-confirm" style="width:100%;margin-top:8px" placeholder="Type the Set ID" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+    <div id="pcProg" class="cm-status run" hidden></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button class="btn ghost" id="pcCancel" type="button">CANCEL</button>
       <button class="btn purple" id="pcOk" type="button" disabled>QUEUE MERGES</button>
@@ -772,8 +819,8 @@
   <div class="box" style="max-width:640px">
     <h3 id="runTitle">RUN IN ADMIN</h3>
     <div id="runBody" class="note" style="line-height:1.7;max-height:50vh;overflow:auto"></div>
-    <div id="runConfirm" style="margin-top:10px"><div class="note">This changes live admin data and can't be undone here. Type <b>RUN</b> to confirm.</div>
-      <input type="text" id="runInput" style="width:100%;margin-top:8px" autocomplete="off" /></div>
+    <div id="runConfirm" style="margin-top:10px"><div class="note">This changes live admin data and can't be undone here. Type <b>RUN</b> <button type="button" class="copy-btn" data-copy="RUN" title="Copy">⧉ COPY</button> to confirm.</div>
+      <input type="text" id="runInput" name="merge-run-confirm" style="width:100%;margin-top:8px" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" /></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn ghost" id="runCancel" type="button">CLOSE</button>
       <button class="btn c-red" id="runOk" type="button" disabled>RUN MERGES</button>
@@ -801,7 +848,7 @@
   <div class="box" style="max-width:420px">
     <h3>SUPER ADMIN</h3>
     <div class="note">Super admins can merge anything by hand and override blocked merges. Enter the super admin PIN.</div>
-    <input type="password" id="pinInput" style="width:100%;margin-top:10px" autocomplete="off" />
+    <input type="text" id="pinInput" class="masked" inputmode="numeric" name="merge-pin-0" style="width:100%;margin-top:10px" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
     <div id="pinErr" class="note" style="color:var(--bad)"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn ghost" id="pinCancel" type="button">CANCEL</button>
@@ -987,6 +1034,9 @@ const DEMO_ROWS = {
   mk('parallels', (r, i) => ({ CATEGORY: 'baseball', SET_NAME: '1992 Classic', SET_ID: 'BB C 1992', LABEL_SET_NAME: '1992 Classic', INSERT_NAME: 'Base', INSERT_ID: 'demo-ins-c92-p', PLAYER_NAME: 'Ken Griffey Jr.', PARALLEL_NAME: r[0], PARALLEL_TOTAL: r[1], PARALLEL_ID: 'demo-par-c92-' + i, CARD_TYPE_ID: 'demo-ct-c92-0', CARD_COUNT: r[2], CARD_STATUSES: r[3], ALL_8AC: ac(2620000 + i * 20, r[2]), SAMPLE_8AC: 2620000 + i * 20, MATCH_KEY: r[4], GROUP_KEY: 'demo-ct-c92-0|' + r[4] }), [
     ['Blue', 100, 6, 'vaulted', 'blue /100'], ['Blue.', 100, 1, 'vaulted', 'blue /100'],
   ]);
+  // demo notes (live data gets NOTE from the queries)
+  DEMO_ROWS.inserts.forEach((r, i) => { if (i % 2 === 0) r.NOTE = 'Blank Note Base'; });
+  DEMO_ROWS.players.forEach((r, i) => { if (i % 3 === 0) r.NOTE = r.PLAYER_NAME; });
   DEMO_ROWS.players.filter((r) => r.PLAYER_NAME && r.PLAYER_NAME.trim() === 'Bulbasaur').forEach((r) => { r.RARITY = 'Illustration Rare'; r.FULL_ART = true; r.EDITION = null; r.SHADOWLESS = false; });
   DEMO_ROWS.parallels.filter((r) => r.CATEGORY === 'pokemon').forEach((r) => { r.RARITY = 'Illustration Rare'; r.FULL_ART = true; r.SHADOWLESS = false; });
   [['baseball', 'topps', '2023 Topps Chrome', '2023', 'BB TC 2023', 18420], ['football', 'panini', '2020 Panini Donruss Optic', '2020', 'FB PDOP 2020', 9310],
@@ -2033,6 +2083,29 @@ function compareHtml(p) {
     ${p.blocked ? `<div style="grid-column:1/-1;color:var(--bad);font-weight:700">✕ Blocked: ${esc(p.blocked)}. These are different, so they can't be merged.</div>` : ''}</div>`;
 }
 
+// Merge plan tiles: KEEP / MERGE IN cards with attributes + note
+const PLAYER_ATTRS = [['EDITION', 'EDITION'], ['RARITY', 'RARITY'], ['HOLO', 'HOLO'], ['SHADOWLESS', 'SHADOWLESS'], ['FULL ART', 'FULL_ART']];
+const attrVal = (r, k) => { const x = r[k]; if (x === true || String(x).toLowerCase() === 'true') return 'true'; if (x === false || x == null || String(x).toLowerCase() === 'false' || String(x).trim() === '') return '—'; return String(x); };
+const noteOf = (r) => String(r.NOTE ?? r.NOTES ?? '').trim();
+function attrDiffs(v, a, b) {
+  const d = [];
+  if (v === 'players') PLAYER_ATTRS.forEach(([l, k]) => { if (attrVal(a, k).toLowerCase() !== attrVal(b, k).toLowerCase()) d.push(l); });
+  if (noteOf(a).toLowerCase() !== noteOf(b).toLowerCase()) d.push('NOTE');
+  return d;
+}
+function planTile(v, r, o, keep, blocked) {
+  const n = noteOf(r), nd = n.toLowerCase() !== noteOf(o).toLowerCase();
+  const attrs = v === 'players' ? `<div class="pattrs">${PLAYER_ATTRS.map(([l, k]) => {
+    const val = attrVal(r, k), dif = val.toLowerCase() !== attrVal(o, k).toLowerCase();
+    return `<div class="pat${dif ? ' dif' : ''}"><i>${l}${dif ? ' ≠' : ''}</i><b class="${val === '—' ? 'nil' : ''}">${esc(val)}</b></div>`;
+  }).join('')}</div>` : '';
+  return `<div class="ptile ${keep ? 'k' : 'm'}">
+    <div class="ph">${keep ? 'KEEP' : 'MERGE IN — GOES AWAY'}</div>
+    <div class="pb"><div class="pimg">${thumbHtml(r)}</div><div class="pnm"><b>${esc(title(v, r))}</b><small class="${blocked ? 'bad' : ''}">${esc(sub(v, r))}</small>${idLine(v, r)}${keep && r.FIND_MERGE_URL ? `<small><a href="${esc(r.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge in admin ↗</a></small>` : ''}${v === 'parallels' ? tcgBadges(r) : ''}</div></div>
+    ${attrs}
+    <div class="pnote${n ? ' has' : ''}"><i>NOTE${nd ? ' ≠' : ''}</i> ${n ? esc(n) : 'no note'}</div>
+  </div>`;
+}
 function renderPlan() {
   buildPlanRows();
   const m = plan.setMain;
@@ -2044,36 +2117,38 @@ function renderPlan() {
     const sel = rows.filter((p) => p.checked).length;
     const ok = rows.filter((p) => !p.blocked).length;
     const st = state[v];
-    html += `<div class="plan-sec" style="background:rgba(var(--c-${v}),.07);border:1px solid rgba(var(--c-${v}),.45)">
-      <div class="plan-rail" style="background:rgba(var(--c-${v}),.18)">
-        <b style="color:rgb(var(--c-${v}))">${PLAN_NAME[v]}</b>
-        <div class="small">${sel} / ${rows.length} selected${rows.length - ok ? ` · <span style="color:var(--bad)">${rows.length - ok} blocked</span>` : ''}</div>
-        <button class="btn small" type="button" data-selall="${v}" ${ok ? '' : 'disabled'}>SELECT ALL</button>
-        <button class="btn ghost small" type="button" data-clrall="${v}" ${sel ? '' : 'disabled'}>CLEAR ALL</button>
-        <button class="btn small sec-merge" type="button" data-secmerge="${v}" ${sel ? '' : 'disabled'} style="--pc:var(--c-${v})">MERGE ${PLAN_NAME[v]} (${sel})</button>
-        ${isSuper() ? `<button class="btn small c-yellow" type="button" data-manual="${v}">+ MANUAL MERGE</button>` : ''}
-      </div><div>`;
-    if (st.loading) html += '<div class="note" style="padding:14px">Loading…</div>';
-    else if (st.error) html += `<div class="note" style="padding:14px;color:var(--bad)">${esc(st.error)}</div>`;
-    else if (!rows.length) html += `<div class="note" style="padding:14px">${v === 'sets' ? 'Set already queued ✓' : 'No duplicates left ✓'}</div>`;
-    else {
-      html += `<div class="phdr"><span></span><span>IMAGES</span><span>MAIN — KEEP</span><span></span><span>IMAGES</span><span>MERGING IN — GOES AWAY</span><span>CHECK</span><span>MATCH</span><span></span></div>`;
-      rows.forEach((p, i) => {
-        const open = plan.open === `${v}|${i}`;
-        html += `<div class="prow${open ? ' open' : ''}${p.blocked ? ' blocked' : ''}${p.blocked && p.checked ? ' override' : ''}${p.manual ? ' manual' : ''}" data-prow="${v}|${i}">
-          <input type="checkbox" class="pcb" data-pcb="${v}|${i}" ${p.checked ? 'checked' : ''} ${p.blocked && !isSuper() ? 'disabled title="Blocked"' : ''} />
-          ${thumbHtml(p.main)}
-          <span class="pnm"><b>${esc(title(v, p.main))}</b><small>${esc(sub(v, p.main))}</small>${idLine(v, p.main)}${p.main.FIND_MERGE_URL ? `<small><a href="${esc(p.main.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge in admin ↗</a></small>` : ''}${v === 'players' || v === 'parallels' ? tcgBadges(p.main) : ''}</span>
-          <span style="color:rgb(var(--c-${v}));font-size:16px">⇐</span>
-          ${thumbHtml(p.other)}
-          <span class="pnm"><b>${esc(title(v, p.other))}</b><small class="${p.blocked ? 'bad' : ''}">${esc(sub(v, p.other))}</small>${idLine(v, p.other)}${v === 'players' || v === 'parallels' ? tcgBadges(p.other) : ''}</span>
-          <span style="font-size:11px;${p.blocked ? 'color:var(--bad);font-weight:700' : 'color:var(--muted)'}">${p.blocked ? '✕ ' : ''}${esc(p.why)}${p.manual ? '<span class="man">MANUAL</span>' : ''}${p.blocked && p.checked ? '<span class="ovr">OVERRIDE</span>' : ''}</span>
-          <span>${p.blocked ? '<span class="score blocked">BLOCKED</span>' : `<span class="score ${p.exact ? 'exact' : 'fuzzy'}">${p.exact ? 'EXACT' : Math.round(p.score * 100) + '%'}</span>`}</span>
+    const empty = !st.loading && !st.error && !rows.length;
+    html += `<div class="plan-sec2${empty ? ' empty' : ''}" style="--sc:var(--c-${v})">
+      <div class="plan-rail">
+        <b>${PLAN_NAME[v]}</b>
+        <span class="small">${sel} / ${rows.length} selected${rows.length - ok ? ` · <span style="color:var(--bad)">${rows.length - ok} blocked</span>` : ''}</span>
+        ${empty ? `<span class="empty-msg">${v === 'sets' ? 'Set already queued ✓' : 'No duplicates left ✓'}</span>` : ''}
+        <span class="sp"></span>
+        ${empty ? '' : `<button class="btn small" type="button" data-selall="${v}" ${ok ? '' : 'disabled'}>SELECT ALL</button>
+        <button class="btn ghost small" type="button" data-clrall="${v}" ${sel ? '' : 'disabled'}>CLEAR</button>
+        <button class="btn small sec-merge" type="button" data-secmerge="${v}" ${sel ? '' : 'disabled'} style="--pc:var(--c-${v})">MERGE ${PLAN_NAME[v]} (${sel})</button>`}
+        ${isSuper() ? `<button class="btn small c-yellow" type="button" data-manual="${v}">+ MANUAL</button>` : ''}
+      </div>`;
+    if (st.loading) html += '<div class="note" style="padding:4px 2px 6px">Loading…</div>';
+    else if (st.error) html += `<div class="note" style="padding:4px 2px 6px;color:var(--bad)">${esc(st.error)}</div>`;
+    else rows.forEach((p, i) => {
+      const open = plan.open === `${v}|${i}`;
+      const diffs = attrDiffs(v, p.main, p.other);
+      const check = !p.blocked && p.exact && diffs.length;
+      html += `<div class="ppair${open ? ' open' : ''}${p.blocked ? ' blocked' : ''}${p.blocked && p.checked ? ' override' : ''}${p.manual ? ' manual' : ''}" data-prow="${v}|${i}">
+        <input type="checkbox" class="pcb" data-pcb="${v}|${i}" ${p.checked ? 'checked' : ''} ${p.blocked && !isSuper() ? 'disabled title="Blocked"' : ''} />
+        ${planTile(v, p.main, p.other, true)}
+        <div class="pmid">
+          <span class="arr" style="color:rgb(var(--sc))">⇐</span>
+          ${p.blocked ? '<span class="score blocked">BLOCKED</span>' : check ? '<span class="score fuzzy">CHECK</span>' : `<span class="score ${p.exact ? 'exact' : 'fuzzy'}">${p.exact ? 'EXACT' : Math.round(p.score * 100) + '%'}</span>`}
+          <span class="why${p.blocked ? ' bad' : ''}">${p.blocked ? '✕ ' : ''}${esc(p.why)}${check ? `<br><span class="dif">${esc(diffs.map((d) => d.toLowerCase()).join(' · '))} differ</span>` : ''}</span>
+          ${p.manual ? '<span class="man">MANUAL</span>' : ''}${p.blocked && p.checked ? '<span class="ovr">OVERRIDE</span>' : ''}
           <button class="btn ghost small" type="button" data-cmp="${v}|${i}">${open ? 'CLOSE ▴' : 'COMPARE ▾'}</button>
-        </div>${open ? compareHtml(p) : ''}`;
-      });
-    }
-    html += '</div></div>';
+        </div>
+        ${planTile(v, p.other, p.main, false, p.blocked)}
+      </div>${open ? compareHtml(p) : ''}`;
+    });
+    html += '</div>';
   });
   $('planBody').innerHTML = html;
   const all = PLAN_ORDER.flatMap((v) => plan.rows[v]);
@@ -2133,7 +2208,7 @@ function openPlanConfirm(only) {
   $('pcWhere').textContent = plan.live ? ' IN ADMIN' : '';
   $('pcOk').textContent = plan.live ? 'RUN IN ADMIN' : 'QUEUE MERGES';
   $('pcOk').classList.toggle('c-red', plan.live); $('pcOk').classList.toggle('purple', !plan.live);
-  if (plan.live) $('pcOrder').textContent = (only ? `Only ${PLAN_NAME[only].toLowerCase()}. ` : 'Runs set → inserts → players → parallels, ') + '10 at a time, stops at the first failure. Changes live admin data.';
+  if (plan.live) $('pcOrder').textContent = (only ? `Only ${PLAN_NAME[only].toLowerCase()}. ` : 'Runs set → inserts → players → parallels, ') + 'one at a time with progress, stops at the first failure. Changes live admin data.';
   $('pcProg').hidden = true; $('pcInput').style.display = ''; $('pcCancel').textContent = 'CANCEL'; $('pcCancel').disabled = false;
   $('pcInput').value = ''; $('pcOk').disabled = true; $('pcOk').style.display = '';
   $('planConfirm').classList.add('open');
@@ -2182,27 +2257,35 @@ async function runPlanInAdmin() {
     adminUrl: p.main.FIND_MERGE_URL || '', at: new Date().toISOString(), status: 'running', demo: false, manual: !!p.manual, override: !!(p.blocked && p.checked) }));
   saveQueue(q);
   $('pcInput').style.display = 'none'; $('pcOk').style.display = 'none'; $('pcCancel').disabled = true; $('pcProg').hidden = false;
-  const prog = (done, msg, cls) => { $('pcProg').innerHTML = `<div class="bar"><i style="width:${items.length ? Math.round(done / items.length * 100) : 100}%"></i></div><div class="${cls || ''}">${msg}</div>`; };
+  const st = items.map(() => 'wait'), why = {};
+  const LBL = { sets: 'SET', inserts: 'INSERT', players: 'PLAYER', parallels: 'PARALLEL' };
+  const paint = (head, cls) => {
+    const n = st.filter((x) => x === 'done').length, ran = st.filter((x) => x === 'done' || x === 'fail').length;
+    const running = st.includes('run');
+    $('pcProg').className = 'cm-status ' + cls;
+    $('pcProg').innerHTML = `<h4>${head}</h4><div class="bar"><i class="${running && !ran ? 'ind' : ''}" style="width:${items.length ? Math.max(running ? 6 : 0, Math.round(ran / items.length * 100)) : 100}%"></i></div>
+      <div class="msg2">${n} of ${items.length} merged${skip.length ? ` · ${skip.length} skipped` : ''}</div>
+      <ol class="pc-list">${items.map((it, k) => `<li class="${st[k]}"><span class="ic">${{ wait: '○', run: '◌', done: '✓', fail: '✗', stop: '–' }[st[k]]}</span> <b>${LBL[it.type]}</b> ${esc(title(it.p.v, it.p.other))} → ${esc(title(it.p.v, it.p.main))}${st[k] === 'run' ? ' <em>writing…</em>' : st[k] === 'fail' ? `<div class="why">${esc(why[k] || '')}</div>` : st[k] === 'stop' ? ' <em>not run</em>' : ''}</li>`).join('')}</ol>`;
+  };
   let done = 0, failed = null;
   const mark = (qid, patch) => { const qq = loadQueue(); const e = qq.find((x) => x.qid === qid); if (e) Object.assign(e, patch); saveQueue(qq); };
-  for (let i = 0; i < items.length && !failed; i += RUN_BATCH) {
-    const batch = items.slice(i, i + RUN_BATCH);
-    prog(done, `Merging ${done + 1}–${Math.min(done + batch.length, items.length)} of ${items.length} in admin…`);
+  for (let k = 0; k < items.length; k++) {
+    const it = items[k];
+    if (failed) { st[k] = 'stop'; mark(it.qid, { status: 'queued', error: 'not run — stopped at an earlier failure' }); continue; }
+    st[k] = 'run'; paint(`WRITING ${k + 1} OF ${items.length} TO ADMIN…`, 'run');
     try {
-      const d = await callAdmin(false, batch, { check: true });
-      batch.forEach((it) => {
-        const r = (d.results || []).find((x) => x.qid === it.qid);
-        if (r && r.ok) { done++; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
-        else if (!failed) { failed = { it, msg: r ? (r.error || `HTTP ${r.status} ${r.response || ''}`) : 'not run (stopped earlier)' }; mark(it.qid, { status: 'failed', error: failed.msg }); }
-        else mark(it.qid, { status: 'queued', error: 'not run — stopped at an earlier failure' });
-      });
-    } catch (err) { failed = { it: batch[0], msg: err.message }; batch.forEach((it) => mark(it.qid, { status: 'failed', error: err.message })); }
+      const d = await callAdmin(false, [it], { check: true });
+      const r = (d.results || [])[0];
+      if (r && r.ok) { st[k] = 'done'; done++; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
+      else { const msg = r ? (r.error || `HTTP ${r.status} ${r.response || ''}`) : 'no result from admin'; st[k] = 'fail'; why[k] = msg; failed = { it, msg }; mark(it.qid, { status: 'failed', error: msg }); }
+    } catch (err) { st[k] = 'fail'; why[k] = err.message; failed = { it, msg: err.message }; mark(it.qid, { status: 'failed', error: err.message }); }
   }
-  items.slice(done + (failed ? 1 : 0)).forEach((it) => { const e = loadQueue().find((x) => x.qid === it.qid); if (e && e.status === 'running') mark(it.qid, { status: 'queued', error: 'not run — stopped at an earlier failure' }); });
-  let msg = `<b style="color:var(--neon)">✓ ${done} of ${items.length} merged in admin.</b>`;
-  if (failed) msg += `<br><span style="color:var(--bad)">✗ Stopped at ${esc(title(failed.it.p.v, failed.it.p.other))} → ${esc(title(failed.it.p.v, failed.it.p.main))}: ${esc(failed.msg)}</span><br>The rest were not run — they're in the Merge queue.`;
-  if (skip.length) msg += `<br><span style="color:var(--p-yellow)">${skip.length} ${[...new Set(skip.map((p) => PLAN_NAME[p.v].toLowerCase()))].join(' / ')} merge${skip.length > 1 ? 's' : ''} not run — admin writing isn't set up for that level yet.</span>`;
-  prog(done, msg);
+  let head = failed ? `✗ STOPPED — ${done} OF ${items.length} MERGED` : `✓ ${done} OF ${items.length} MERGED IN ADMIN`;
+  paint(head, failed ? 'bad' : 'ok');
+  let extra = '';
+  if (failed) extra += `<div class="msg2">Stopped at the failed merge. The rest were not run — they're in the Merge queue to retry.</div>`;
+  if (skip.length) extra += `<div class="msg2" style="color:var(--p-yellow)">${skip.length} ${[...new Set(skip.map((p) => PLAN_NAME[p.v].toLowerCase()))].join(' / ')} merge${skip.length > 1 ? 's' : ''} not run — admin writing isn't set up for that level.</div>`;
+  if (extra) $('pcProg').insertAdjacentHTML('beforeend', extra);
   $('pcCancel').disabled = false; $('pcCancel').textContent = 'CLOSE';
   renderQueue(); renderPlan(); updateBadges();
   toast(failed ? `Merged ${done}, stopped at a failure` : `Merged ${done} in admin ✓`);
@@ -2730,10 +2813,19 @@ if (new URLSearchParams(location.search).has('demo') || read('dupcheck:demo') ==
 }
 
 document.addEventListener('click', (e) => {
-  const c = e.target.closest('[data-copy]'); if (!c) return;
-  e.stopPropagation();
-  const done = () => { c.classList.add('copied'); setTimeout(() => c.classList.remove('copied'), 1200); };
-  try { navigator.clipboard.writeText(c.dataset.copy).then(done, done); } catch (_) { done(); }
+  const c = e.target.closest('[data-copy], [data-copy-target]'); if (!c) return;
+  e.stopPropagation(); e.preventDefault();
+  const text = c.dataset.copy != null ? c.dataset.copy : ((document.getElementById(c.dataset.copyTarget) || {}).textContent || '').trim();
+  const done = () => {
+    c.classList.add('copied');
+    if (c.classList.contains('copy-btn')) { c.dataset.label = c.dataset.label || c.textContent; c.textContent = '✓ COPIED'; }
+    setTimeout(() => { c.classList.remove('copied'); if (c.dataset.label) c.textContent = c.dataset.label; }, 1200);
+  };
+  const legacy = () => {   // fallback when the clipboard API is blocked (e.g. inside a sandboxed frame)
+    try { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } catch (_) {}
+    done();
+  };
+  try { navigator.clipboard.writeText(text).then(done, legacy); } catch (_) { legacy(); }
 }, true);
 </script>
 </body>

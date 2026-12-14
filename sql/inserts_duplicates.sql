@@ -32,7 +32,8 @@ WITH set_info AS (   -- admin sets table: Set ID code (e.g. "BB C 1992") — one
 ),
 ins_info AS (       -- admin inserts table: Insert ID code (e.g. "MEGen")
   SELECT o:ID::string AS subset_id,
-         COALESCE(o:SUBSET_ID, o:INSERT_ID, o:CODE)::string AS insert_code
+         COALESCE(o:SUBSET_ID, o:INSERT_ID, o:CODE)::string AS insert_code,
+         NULLIF(TRIM(COALESCE(o:NOTE, o:NOTES)::string), '') AS note   -- admin note
   FROM (SELECT OBJECT_CONSTRUCT(*) AS o FROM APP_PROD.ADMIN.SUBSETS
         WHERE NOT COALESCE(_SNOWFLAKE_DELETED, FALSE))
   QUALIFY ROW_NUMBER() OVER (PARTITION BY o:ID::string ORDER BY o:_SNOWFLAKE_UPDATED_AT::string DESC NULLS LAST) = 1   -- one row per insert
@@ -152,6 +153,7 @@ SELECT
   g.insert_name                             AS "INSERT_NAME",
   ii.insert_code AS "INSERT_ID",
   g.subset_id   AS "INSERT_UUID",
+  ii.note       AS "NOTE",
   g.card_count                              AS "CARD_COUNT",
   g.card_statuses AS "CARD_STATUSES",
   d.variants                                AS "VARIANTS",

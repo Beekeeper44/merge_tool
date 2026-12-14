@@ -100,6 +100,12 @@ grp AS (
     || ' · ' || LOWER(NVL(edition, '')) || IFF(shadowless, ' shadowless', '') || IFF(full_art, ' full art', '') || ' ' || LOWER(NVL(rarity, '')) AS match_key   -- TCG attributes must match too
   FROM ct
 ),
+ct_note AS (        -- admin note per player / card type (e.g. "Charizard ex")
+  SELECT o:ID::string AS card_type_id, NULLIF(TRIM(COALESCE(o:NOTE, o:NOTES)::string), '') AS note
+  FROM (SELECT OBJECT_CONSTRUCT(*) AS o FROM APP_PROD.ADMIN.CARD_TYPES WHERE NOT COALESCE(_SNOWFLAKE_DELETED, FALSE)
+                  AND id IN (SELECT card_type_id FROM grp))   -- only the card types listed
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY o:ID::string ORDER BY o:_SNOWFLAKE_UPDATED_AT::string DESC NULLS LAST) = 1
+),
 dups AS (
   SELECT k_set, match_key, COUNT(*) AS variants, SUM(card_count) AS group_cards
   FROM grp
@@ -119,6 +125,7 @@ SELECT
   g.insert_name                   AS "INSERT_NAME",
   ii.insert_code AS "INSERT_ID",
   g.subset_id   AS "INSERT_UUID",
+  cn.note       AS "NOTE",
   g.player_name                   AS "PLAYER_NAME",
   g.set_number                    AS "SET_NUMBER",
   g.edition    AS "EDITION",
@@ -139,5 +146,6 @@ FROM grp g
 JOIN dups d ON d.k_set = g.k_set AND d.match_key = g.match_key
 LEFT JOIN set_info si ON si.set_id = g.set_id
 LEFT JOIN ins_info ii ON ii.subset_id = g.subset_id
+LEFT JOIN ct_note cn ON cn.card_type_id = g.card_type_id
 ORDER BY "GROUP_CARDS" DESC, "GROUP_KEY", "CARD_COUNT" DESC
 LIMIT 1048575;

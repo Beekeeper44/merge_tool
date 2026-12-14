@@ -40,6 +40,11 @@ WITH sets_t AS (
     [[AND s.set_id ILIKE '%' || REPLACE(TRIM({{set_id}}), ' ', '%') || '%']]
     [[AND s.year::text = {{year}}]]
 ),
+set_note AS (       -- admin note per set (OBJECT_CONSTRUCT: no error if the column is missing)
+  SELECT o:ID::string AS set_uuid, NULLIF(TRIM(COALESCE(o:NOTE, o:NOTES)::string), '') AS note
+  FROM (SELECT OBJECT_CONSTRUCT(*) AS o FROM APP_PROD.ADMIN.SETS WHERE NOT COALESCE(_SNOWFLAKE_DELETED, FALSE))
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY o:ID::string ORDER BY o:_SNOWFLAKE_UPDATED_AT::string DESC NULLS LAST) = 1
+),
 cc AS (              -- cards per set
   SELECT
     c.set_id                    AS set_uuid,
@@ -112,6 +117,7 @@ SELECT
   g.label_set_name                 AS "LABEL_SET_NAME",
   SPLIT_PART(g.set_code, ' ', 2)   AS "CODE",
   g.set_uuid                       AS "SET_UUID",
+  sn.note                          AS "NOTE",
   g.card_count                     AS "CARD_COUNT",
   g.card_statuses                  AS "CARD_STATUSES",
   d.variants                       AS "VARIANTS",
@@ -124,5 +130,6 @@ SELECT
   g.sample_card_type_id            AS "SAMPLE_CARD_TYPE_ID"
 FROM grp g
 JOIN dups d ON d.k_sport = g.k_sport AND d.match_key = g.match_key
+LEFT JOIN set_note sn ON sn.set_uuid = g.set_uuid
 ORDER BY "GROUP_CARDS" DESC, "GROUP_KEY", "CARD_COUNT" DESC
 LIMIT 1048575;

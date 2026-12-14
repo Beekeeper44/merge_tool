@@ -50,6 +50,7 @@ par_t AS (           -- admin parallels — one row per parallel, merged-away on
     o:LABEL_NAME::string                           AS parallel_label_name,
     TRY_TO_NUMBER(o:TOTAL::string)                 AS parallel_total,
     o:HOLO::string                                 AS holo,
+    NULLIF(TRIM(COALESCE(o:NOTE, o:NOTES)::string), '') AS note,   -- admin note
     o:FRONT_PICTURE_URL::string                    AS par_front,
     o:BACK_PICTURE_URL::string                     AS par_back,
     o:IS_VERIFIED::boolean                         AS verified,
@@ -141,6 +142,7 @@ SELECT
   p.subset_id                               AS "INSERT_UUID",
   p.player_name                             AS "PLAYER_NAME",
   p.parallel_name                           AS "PARALLEL_NAME",
+  p.note                                    AS "NOTE",
   p.parallel_label_name                     AS "PARALLEL_LABEL_NAME",
   p.parallel_total                          AS "PARALLEL_TOTAL",
   p.edition                                 AS "EDITION",

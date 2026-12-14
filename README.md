@@ -83,3 +83,8 @@ Set `DATABASE_URL` (Vercel → Storage → connect Neon, or paste the Neon poole
 Tables are created on first use: `merges` (every queued / run merge), `reviews` (merged / not-a-duplicate marks), `admin_runs` (audit log of every admin write, written by the server).
 On open, each browser pulls the shared log and **back-fills** anything it only had locally (demo rows are never stored). The header shows ● NEON when connected.
 Without `DATABASE_URL` the app keeps working from browser storage only.
+
+## Notes + player attributes (merge plan)
+All four queries return a `NOTE` column (admin's note on the set / insert / card type / parallel, read with OBJECT_CONSTRUCT so a missing column never errors).
+Update the Metabase questions with the SQL in `sql/` to get it. Players also show Edition · Rarity · Holo · Shadowless · Full Art;
+any difference is highlighted and the match shows CHECK (yellow) instead of EXACT — a warning, not a block.
