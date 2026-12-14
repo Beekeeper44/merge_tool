@@ -595,6 +595,8 @@
   .pc-prog { margin-top: 12px; font-size: 13px; line-height: 1.6; }
   .pc-prog .bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-bottom: 8px; }
   .pc-prog .bar i { display: block; height: 100%; background: #39ff14; transition: width .3s; }
+  .db-badge { font-size: 11px; font-weight: 800; letter-spacing: .6px; border-radius: 999px; padding: 3px 10px; border: 1.5px solid currentColor; margin-left: 10px; }
+  .db-badge.synced { color: #39ff14; background: rgba(57,255,20,.08); } .db-badge.error { color: #ff4d6d; background: rgba(255,77,109,.1); }
 </style>
 </head>
 <body>
@@ -624,7 +626,7 @@
   <div class="tb-row">
     <div class="seg">
       <button class="seg-b active" type="button" id="segFind">Find duplicates</button>
-      <button class="seg-b" type="button" id="queueBtn">Merge queue <span class="seg-n" id="qCount">0</span></button>
+      <button class="seg-b" type="button" id="queueBtn">Merge queue <span class="seg-n" id="qCount">0</span></button><span id="dbBadge" class="db-badge" hidden></span>
       <button class="seg-b" type="button" id="resetDemo" style="display:none">Reset demo</button>
       <button class="seg-b" type="button" id="superBtn">🔒 Super admin</button>
       <button class="seg-b" type="button" id="linkBtn">⚙ Admin links</button>
@@ -1107,7 +1109,58 @@ const state = Object.fromEntries(Object.keys(VIEWS).map((v) => [v, { rows: [], f
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function store(key, val) { try { val === undefined ? localStorage.removeItem(key) : localStorage.setItem(key, val); } catch {} }
+function store(key, val) {
+  try { val === undefined ? localStorage.removeItem(key) : localStorage.setItem(key, val); } catch {}
+  if (dbSync.on && key.startsWith('dupcheck:merged:')) { dbSync.reviews[key] = val === undefined ? null : val; dbPush(); }
+}
+// ---- Neon sync: merge log + review marks shared across browsers (api/store). Browser storage stays as the cache. ----
+const dbSync = { on: false, sent: {}, reviews: {}, timer: null };
+function dbPush() {
+  clearTimeout(dbSync.timer);
+  dbSync.timer = setTimeout(async () => {
+    if (!dbSync.on || isDemo()) return;
+    let q = []; try { q = JSON.parse(localStorage.getItem('dupcheck:queue') || '[]'); } catch {}
+    const live = q.filter((x) => !x.demo);
+    const merges = live.filter((x) => dbSync.sent[x.qid] !== JSON.stringify(x));
+    const ids = new Set(live.map((x) => x.qid));
+    const deleteMerges = Object.keys(dbSync.sent).filter((k) => !ids.has(k));
+    const reviews = dbSync.reviews; dbSync.reviews = {};
+    if (!merges.length && !deleteMerges.length && !Object.keys(reviews).length) return;
+    try {
+      const r = await fetch('/api/store', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ merges, deleteMerges, reviews }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      merges.forEach((x) => { dbSync.sent[x.qid] = JSON.stringify(x); });
+      deleteMerges.forEach((k) => delete dbSync.sent[k]);
+      dbBadge('synced');
+    } catch (e) { Object.assign(dbSync.reviews, reviews); dbBadge('error', e.message); }
+  }, 500);
+}
+function dbBadge(state, msg) {
+  const el = document.getElementById('dbBadge'); if (!el) return;
+  el.hidden = false; el.className = 'db-badge ' + state;
+  el.textContent = state === 'synced' ? '● NEON' : state === 'error' ? '● NEON ERROR' : '● NEON…';
+  el.title = state === 'error' ? 'Neon save failed: ' + (msg || '') : 'Merge log is saved to the Neon database';
+}
+async function dbInit() {
+  if (location.protocol === 'file:' || isDemo()) return;
+  let d; try { const r = await fetch('/api/store'); if (!r.ok) throw new Error('HTTP ' + r.status); d = await r.json(); } catch (e) { return; }
+  if (!d || !d.enabled) return;
+  dbSync.on = true;
+  // server rows win; local rows the server doesn't have yet are back-filled
+  const local = (() => { try { return JSON.parse(localStorage.getItem('dupcheck:queue') || '[]'); } catch { return []; } })();
+  const byId = new Map(local.map((x) => [x.qid, x]));
+  (d.merges || []).forEach((m) => { byId.set(m.qid, { ...(byId.get(m.qid) || {}), ...m }); dbSync.sent[m.qid] = JSON.stringify(byId.get(m.qid)); });
+  const merged = [...byId.values()].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+  const backfill = merged.filter((x) => !x.demo && !(x.qid in dbSync.sent)).length;
+  try { localStorage.setItem('dupcheck:queue', JSON.stringify(merged)); } catch {}
+  Object.entries(d.reviews || {}).forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch {} });
+  try { Object.keys(localStorage).filter((k) => k.startsWith('dupcheck:merged:') && !(k in (d.reviews || {}))).forEach((k) => { dbSync.reviews[k] = localStorage.getItem(k); }); } catch {}
+  const nr = Object.keys(dbSync.reviews).length;
+  dbBadge('synced');
+  saveQueue(merged); renderQueue(); updateBadges(); if (typeof render === 'function') render();
+  dbPush();
+  if (backfill || nr) toast(`Backfilled ${backfill} merge${backfill === 1 ? '' : 's'}${nr ? ` + ${nr} review mark${nr === 1 ? '' : 's'}` : ''} to Neon`);
+}
 function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
 const mergedKey = (k) => `dupcheck:merged:${view}:${k}`;
 const isMerged = (k) => read(mergedKey(k)) === '1';
@@ -1375,7 +1428,7 @@ function idLine(v, r) {
 const rowName = (v, r) => r[VIEWS[v].nameField] || '(blank)';
 
 function loadQueue() { try { return JSON.parse(read('dupcheck:queue') || '[]'); } catch { return []; } }
-function saveQueue(q) { store('dupcheck:queue', JSON.stringify(q)); $('qCount').textContent = q.filter((x) => x.status !== 'done').length; }
+function saveQueue(q) { store('dupcheck:queue', JSON.stringify(q)); if (dbSync.on) dbPush(); $('qCount').textContent = q.filter((x) => x.status !== 'done').length; }
 const queuedEntry = (v, a, b) => loadQueue().find((x) => x.type === v && x.status !== 'done' && ((x.fromId === a && x.intoId === b) || (x.fromId === b && x.intoId === a)));
 
 function openMerge(groupKey) {
@@ -2673,7 +2726,7 @@ if (new URLSearchParams(location.search).has('demo') || read('dupcheck:demo') ==
   // No live API here (artifact preview, local file) → open with demo data
   const goDemo = () => { if (isDemo()) return; $('demoToggle').checked = true; document.body.classList.add('demo'); updateStatus(); loadAllDemo(); };
   if (location.protocol === 'file:') goDemo();
-  else fetch('/api/role', { method: 'GET' }).then((r) => { if (r.status !== 405) goDemo(); else loadAllLive(); }).catch(goDemo);
+  else fetch('/api/role', { method: 'GET' }).then((r) => { if (r.status !== 405) goDemo(); else dbInit().catch(() => {}).finally(loadAllLive); }).catch(goDemo);
 }
 
 document.addEventListener('click', (e) => {

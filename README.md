@@ -68,7 +68,8 @@ Parallels are built in — the same two calls admin makes (Merge, then Confirm):
 
 Players (card types) are built in too — one call, same as admin's Find Merge `?cardType=`:
 `POST https://admin-api.arenaclub.com/v2/card-types/merge` `{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt","finishedAt"}` → 200.
-Sets and inserts still need their requests captured.
+Inserts (subsets): `POST https://admin-api.arenaclub.com/v2/subsets/merge`, same body (set `MERGE_INSERTS_URL` to override the path).
+Sets: `POST https://admin-api.arenaclub.com/v2/sets/merge`, same body (set `MERGE_SETS_URL` to override the path).
 Sets / inserts / players: set `MERGE_<LEVEL>_URL/_METHOD/_BODY` (and `_URL2/_METHOD2/_BODY2` for a confirm step). Placeholders: `{fromId}` `{intoId}` `{startedAt}` `{finishedAt}`.
 Admin sign-in is the same as ORDER-BOT / TAG-BOT: link the shared Vercel variables `SUPERTOKENS_CONNECTION_URI` and `SUPERTOKENS_API_KEY` to this project (optional `ADMIN_SESSION_USER_ID`, default Alan Bailey). Other levels need their request set:
 - `ADMIN_API_TOKEN` — admin API token (or `ADMIN_API_COOKIE` = the Cookie header from an admin-api request, for a short test; it expires) (sent as `ADMIN_API_AUTH_HEADER: ADMIN_API_AUTH_PREFIX + token`, default `Authorization: Bearer …`)
@@ -76,3 +77,9 @@ Admin sign-in is the same as ORDER-BOT / TAG-BOT: link the shared Vercel variabl
 - optional `MERGE_<LEVEL>_METHOD` (default POST) and `MERGE_<LEVEL>_BODY` (default `{"fromId":"{fromId}","intoId":"{intoId}"}`)
 Get the exact URL/method/body from admin: Find Merge → DevTools Network → click Merge → Copy as cURL.
 Runs in order set → inserts → players → parallels and stops at the first failure. Each queue row shows DONE · admin API or FAILED with the reason.
+
+## Neon database (shared merge log)
+Set `DATABASE_URL` (Vercel → Storage → connect Neon, or paste the Neon pooled connection string) and redeploy.
+Tables are created on first use: `merges` (every queued / run merge), `reviews` (merged / not-a-duplicate marks), `admin_runs` (audit log of every admin write, written by the server).
+On open, each browser pulls the shared log and **back-fills** anything it only had locally (demo rows are never stored). The header shows ● NEON when connected.
+Without `DATABASE_URL` the app keeps working from browser storage only.

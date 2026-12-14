@@ -2,6 +2,7 @@
 // OFF until configured: each level needs MERGE_<LEVEL>_URL (see README / .env.example).
 // Only super admins (SUPER_ADMIN_PIN) can call it. The admin token never leaves the server.
 const LEVELS = ['sets', 'inserts', 'players', 'parallels'];
+const db = require('./db');
 
 // ---- Admin sign-in: same as ORDER-BOT / TAG-BOT / ev-bot ----
 // A SuperTokens session is made for ADMIN_SESSION_USER_ID and sent to admin-api as the sAccessToken cookie.
@@ -41,6 +42,15 @@ const BUILT_IN = {
   parallels: [
     { url: `${API}/parallels/{intoId}`, method: 'PATCH', body: '{"suggestedMergeId":"{fromId}"}' },
     { url: `${API}/v2/parallels/merge`, method: 'POST', body: '{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt":"{startedAt}","finishedAt":"{finishedAt}"}' },
+  ],
+  // Sets — admin Find Merge ?set= : one call, same body. URL confirmed from admin (200 OK); override with MERGE_SETS_URL.
+  sets: [
+    { url: `${API}/v2/sets/merge`, method: 'POST', body: '{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt":"{startedAt}","finishedAt":"{finishedAt}"}' },
+  ],
+  // Inserts (subsets) — admin Find Merge ?subset= : one call, same body as players.
+  // URL confirmed from admin (200 OK); override with MERGE_INSERTS_URL if admin uses another path.
+  inserts: [
+    { url: `${API}/v2/subsets/merge`, method: 'POST', body: '{"mainId":"{intoId}","duplicateId":"{fromId}","startedAt":"{startedAt}","finishedAt":"{finishedAt}"}' },
   ],
   // Players (card types) — admin Find Merge ?cardType= : one call, POST /v2/card-types/merge (200, empty body)
   players: [
@@ -157,6 +167,17 @@ module.exports = async (req, res) => {
     }
     results.push({ ...r, ok: !failed, steps: log, ...(failed || {}) });
     if (failed) break;   // keep run order: stop at the first failure
+  }
+  // log every real write to Neon (if connected) — kept even if the browser closes mid-run
+  const real = results.filter((x) => !x.dryRun && (x.ok || x.steps || x.status));
+  if (real.length && db.enabled()) {
+    try {
+      const q = await db.init();
+      for (const x of real) {
+        await q`INSERT INTO admin_runs (qid, type, from_id, into_id, ok, steps, error) VALUES (${x.qid || null}, ${x.type}, ${x.fromId}, ${x.intoId}, ${!!x.ok}, ${JSON.stringify(x.steps || [])}, ${x.error || null})`;
+        if (x.qid) await q`UPDATE merges SET status = ${x.ok ? 'done' : 'failed'}, via_api = via_api OR ${!!x.ok}, done_at = CASE WHEN ${!!x.ok} THEN now() ELSE done_at END, error = ${x.ok ? null : (x.error || null)}, updated_at = now() WHERE qid = ${x.qid}`;
+      }
+    } catch (e) { console.error('db log failed', e); }
   }
   res.status(200).json({ results, ran: results.filter((x) => x.ok && !x.dryRun).length });
 };
