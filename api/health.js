@@ -1,3 +1,4 @@
+const A = require('./_auth');
 // Merge — connection check. Open https://<your-app>.vercel.app/api/health
 // Shows: env vars set, Metabase reachable, each question's variables, and a test run per question.
 const NEED = {
@@ -11,6 +12,7 @@ const TEST = { sets: 'PKMN SWSH 2021', inserts: 'PKMN SWSH 2021', players: 'PKMN
 const { cardVars } = require('./metabase.js');
 
 module.exports = async (req, res) => {
+  const me = await A.requireUser(req, res); if (!me) return;
   const host = (process.env.METABASE_HOST || 'https://arena-club.metabaseapp.com').replace(/\/+$/, '');
   const key = process.env.METABASE_API_KEY;
   const ids = {

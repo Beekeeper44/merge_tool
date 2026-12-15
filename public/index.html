@@ -647,6 +647,32 @@
   td.notecell { color: #ffe9a8; }
   td.notediff { color: #ffd23f; font-weight: 800; background: rgba(255,210,63,.10); }
   .chip.notewarn { color: #ffd23f !important; border-color: #ffd23f !important; background: rgba(255,210,63,.12) !important; font-weight: 800; }
+  .signin { position: fixed; inset: 0; z-index: 100; background: radial-gradient(ellipse at top, #0f2a0f, #050805 70%); display: flex; align-items: center; justify-content: center; }
+  .signin[hidden] { display: none; }
+  .si-box { width: min(400px, 92vw); border: 1.5px solid #39ff14; border-radius: 18px; padding: 30px 28px; background: rgba(8,18,8,.92); box-shadow: 0 0 40px rgba(57,255,20,.15); display: flex; flex-direction: column; gap: 12px; }
+  .si-logo { font-size: 30px; font-weight: 800; letter-spacing: 8px; color: #39ff14; text-align: center; }
+  .si-sub { text-align: center; color: var(--muted); font-size: 12.5px; margin-bottom: 8px; }
+  .si-box label, .pw-l { display: flex; flex-direction: column; gap: 6px; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+  .si-box input, .pw-l input { font: inherit; font-size: 15px; padding: 11px 12px; border-radius: 10px; border: 1px solid #2c4a2c; background: #050a05; color: #fff; text-transform: none; letter-spacing: 0; }
+  .si-box input:focus, .pw-l input:focus { outline: none; border-color: #39ff14; }
+  .si-box .btn { margin-top: 8px; padding: 12px; font-size: 14px; }
+  .si-err { color: var(--bad); font-size: 13px; min-height: 16px; }
+  .si-note { text-align: center; color: var(--muted); font-size: 11.5px; }
+  .me-chip { display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; font-size: 12.5px; border: 1px solid #2c4a2c; border-radius: 999px; padding: 4px 6px 4px 12px; }
+  .me-chip[hidden] { display: none; }
+  .me-role { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #39ff14; border: 1px solid #39ff14; border-radius: 999px; padding: 1px 7px; }
+  .me-chip button { font: inherit; font-size: 11.5px; background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: underline; }
+  .me-chip button:hover { color: #fff; }
+  .users-box { max-width: 1100px; margin: 30px auto; border: 1.5px solid #39ff14; border-radius: 16px; background: #070c07; padding: 18px 22px; }
+  .users-head { display: flex; align-items: center; gap: 12px; } .users-head h2 { margin: 0; color: #39ff14; letter-spacing: 3px; font-size: 18px; }
+  .users-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 14px 0; padding: 12px; border: 1px dashed #2c4a2c; border-radius: 12px; }
+  .users-add input, .users-add select, .users-t select { font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 8px; border: 1px solid #2c4a2c; background: #050a05; color: #fff; }
+  .users-add input { width: 230px; }
+  .users-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .users-t th { text-align: left; font-size: 10.5px; letter-spacing: 1.4px; color: var(--muted); padding: 8px; border-bottom: 1px solid #1d2a1d; }
+  .users-t td { padding: 9px 8px; border-bottom: 1px solid #141d14; }
+  .users-t tr.off td { opacity: .5; }
+  .tog { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; } .tog input { accent-color: #39ff14; width: 16px; height: 16px; }
 </style>
 </head>
 <body>
@@ -680,6 +706,8 @@
       <button class="seg-b" type="button" id="resetDemo" style="display:none">Reset demo</button>
       <button class="seg-b" type="button" id="superBtn">🔒 Super admin</button>
       <button class="seg-b" type="button" id="linkBtn">⚙ Admin links</button>
+      <button class="seg-b" type="button" id="usersBtn" hidden>👥 Users</button>
+      <span class="me-chip" id="meChip" hidden><span id="meName"></span><span class="me-role" id="meRole"></span><button type="button" id="mePw">Password</button><button type="button" id="meOut">Sign out</button></span>
     </div>
   </div>
   <div class="tb-status"><span id="statusText">Sets: <b>Live</b> · Metabase, fresh every search</span> <span class="live" id="statusBadge">LIVE — read only</span><span style="flex:1"></span><span class="sig">Merges are queued here and run in admin</span></div>
@@ -847,6 +875,43 @@
   </div>
 </div>
 
+<div class="signin" id="signin" hidden>
+  <form class="si-box" id="siForm" autocomplete="on">
+    <div class="si-logo">MERGE</div>
+    <div class="si-sub">Arena Club · sign in to continue</div>
+    <label>Email<input type="email" id="siEmail" name="email" autocomplete="username" required /></label>
+    <label>Password<input type="password" id="siPass" name="password" autocomplete="current-password" required /></label>
+    <div class="si-err" id="siErr"></div>
+    <button class="btn primary" type="submit" id="siBtn">SIGN IN</button>
+    <div class="si-note">No account? Ask an admin to add you.</div>
+  </form>
+</div>
+<div class="confirm" id="pwBox">
+  <form class="box" id="pwForm" style="max-width:420px" autocomplete="on">
+    <h3>CHANGE PASSWORD</h3>
+    <input type="text" name="username" id="pwUser" autocomplete="username" hidden />
+    <label class="pw-l">Current password<input type="password" id="pwCur" autocomplete="current-password" /></label>
+    <label class="pw-l">New password (6+ characters)<input type="password" id="pwNew" autocomplete="new-password" /></label>
+    <div id="pwErr" class="note" style="color:var(--bad)"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn ghost" id="pwCancel" type="button">CANCEL</button>
+      <button class="btn primary" id="pwOk" type="submit">SAVE</button>
+    </div>
+  </form>
+</div>
+<div class="overlay" id="usersOverlay">
+  <div class="users-box">
+    <div class="users-head"><h2>USERS</h2><span class="note" id="usersCount"></span><span style="flex:1"></span><button class="btn ghost small" id="usersClose" type="button">CLOSE ✕</button></div>
+    <div class="users-add">
+      <input type="text" id="uName" placeholder="Full name" />
+      <input type="email" id="uEmail" placeholder="email@arenaclub.com" />
+      <select id="uRole"><option value="member">Member</option><option value="admin">Admin</option></select>
+      <button class="btn primary small" id="uAdd" type="button">+ ADD USER</button>
+      <span class="note">Starting password = first name + 123 (e.g. Austin123)</span>
+    </div>
+    <table class="users-t"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Last sign-in</th><th></th></tr></thead><tbody id="usersBody"></tbody></table>
+  </div>
+</div>
 <div class="confirm" id="pinBox">
   <div class="box" style="max-width:420px">
     <h3>SUPER ADMIN</h3>
@@ -1219,7 +1284,7 @@ function read(key) { try { return localStorage.getItem(key); } catch { return nu
 const mergedKey = (k) => `dupcheck:merged:${view}:${k}`;
 const isMerged = (k) => read(mergedKey(k)) === '1';
 
-function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 1400); }
+function toast(t, ms) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', ms || 1400); }
 
 function renderFilters() {
   const cfg = VIEWS[view];
@@ -2270,7 +2335,7 @@ async function runPlanInAdmin() {
   items.forEach(({ p, qid }, n) => q.push({ qid, type: p.v, typeLabel: TYPE_LABEL[p.v], order: n + 1, scope: VIEWS[p.v].title(p.main).filter(Boolean).join(' › '),
     fromId: rowId(p.v, p.other), fromName: title(p.v, p.other), fromCards: Number(p.other.CARD_COUNT || 0),
     intoId: rowId(p.v, p.main), intoName: title(p.v, p.main), intoCards: Number(p.main.CARD_COUNT || 0),
-    adminUrl: p.main.FIND_MERGE_URL || '', at: new Date().toISOString(), status: 'running', demo: false, manual: !!p.manual, override: !!(p.blocked && p.checked) }));
+    adminUrl: p.main.FIND_MERGE_URL || '', at: new Date().toISOString(), status: 'running', demo: false, runBy: auth.user ? auth.user.email : undefined, manual: !!p.manual, override: !!(p.blocked && p.checked) }));
   saveQueue(q);
   $('pcInput').style.display = 'none'; $('pcOk').style.display = 'none'; $('pcCancel').disabled = true; $('pcProg').hidden = false;
   const st = items.map(() => 'wait'), why = {};
@@ -2373,6 +2438,116 @@ document.addEventListener('click', (e) => {
 $('lbClose').onclick = () => $('lb').classList.remove('open');
 $('lb').addEventListener('click', (e) => { if (e.target.id === 'lb') $('lb').classList.remove('open'); });
 
+
+// ---------------- SIGN IN + USERS ----------------
+const auth = { on: false, user: null, wait: null };
+const isAdminUser = () => !!(auth.user && auth.user.role === 'admin');
+(() => {   // any API call that says "sign in required" brings the sign-in screen back
+  const f = window.fetch.bind(window);
+  window.fetch = async (...a) => {
+    const r = await f(...a);
+    if (r.status === 401 && auth.on && String(a[0]).startsWith('/api/') && !String(a[0]).startsWith('/api/auth')) {
+      r.clone().json().then((d) => { if (d && d.signIn) showSignIn('Your session ended — sign in again.'); }).catch(() => {});
+    }
+    return r;
+  };
+})();
+function showSignIn(msg) {
+  $('signin').hidden = false; $('siErr').textContent = msg || ''; $('siBtn').disabled = false;
+  setTimeout(() => ($('siEmail').value ? $('siPass') : $('siEmail')).focus(), 50);
+  return auth.wait || (auth.wait = new Promise((ok) => { auth.done = ok; }));
+}
+function setUser(u) {
+  auth.user = u;
+  $('meChip').hidden = !u; $('usersBtn').hidden = !isAdminUser();
+  if (u) { $('meName').textContent = u.name || u.email; $('meName').title = u.email; $('meRole').textContent = u.role === 'admin' ? 'ADMIN' : 'MEMBER'; $('pwUser').value = u.email; }
+  if (isAdminUser()) setSuper(true);   // admins get super admin (manual merges, overrides, run in admin)
+  else if (u) setSuper(false);
+}
+async function authInit() {
+  let d; try { d = await (await fetch('/api/auth')).json(); } catch { return; }
+  if (!d || !d.enabled) return;
+  auth.on = true;
+  if (d.user) return setUser(d.user);
+  await showSignIn();
+}
+$('siForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('siBtn').disabled = true; $('siErr').textContent = '';
+  try {
+    const r = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'login', email: $('siEmail').value, password: $('siPass').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $('siErr').textContent = d.error || 'Sign-in failed'; $('siBtn').disabled = false; return; }
+    $('siPass').value = ''; $('signin').hidden = true; setUser(d.user); toast(`Signed in as ${d.user.name || d.user.email}`);
+    const done = auth.done; auth.wait = null; auth.done = null; if (done) done();
+  } catch (err) { $('siErr').textContent = String(err.message || err); $('siBtn').disabled = false; }
+});
+$('meOut').onclick = async () => {
+  try { await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); } catch {}
+  try { sessionStorage.clear(); } catch {}
+  location.reload();
+};
+$('mePw').onclick = () => { $('pwCur').value = ''; $('pwNew').value = ''; $('pwErr').textContent = ''; $('pwBox').classList.add('open'); setTimeout(() => $('pwCur').focus(), 50); };
+$('pwCancel').onclick = () => $('pwBox').classList.remove('open');
+$('pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'password', current: $('pwCur').value, next: $('pwNew').value }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { $('pwErr').textContent = d.error || 'Could not change password'; return; }
+  $('pwBox').classList.remove('open'); toast('Password changed — other devices are signed out');
+});
+// Users tab (admins)
+async function usersCall(body) {
+  const r = await fetch('/api/users', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  return d;
+}
+async function renderUsers() {
+  $('usersBody').innerHTML = '<tr><td colspan="6" class="note">Loading…</td></tr>';
+  try {
+    const { users } = await usersCall();
+    $('usersCount').textContent = `${users.length} user${users.length === 1 ? '' : 's'} · ${users.filter((u) => u.role === 'admin').length} admin`;
+    $('usersBody').innerHTML = users.map((u) => {
+      const me = auth.user && u.email === auth.user.email;
+      return `<tr class="${u.active ? '' : 'off'}" data-u="${esc(u.email)}">
+        <td><b>${esc(u.name || '—')}</b>${me ? ' <span class="chip">you</span>' : ''}</td><td>${esc(u.email)}</td>
+        <td><select data-urole ${me ? 'disabled' : ''}><option value="member"${u.role === 'member' ? ' selected' : ''}>Member</option><option value="admin"${u.role === 'admin' ? ' selected' : ''}>Admin</option></select></td>
+        <td><label class="tog"><input type="checkbox" data-uact ${u.active ? 'checked' : ''} ${me ? 'disabled' : ''} /><span>${u.active ? 'On' : 'Off'}</span></label></td>
+        <td class="note">${u.last_login ? new Date(u.last_login).toLocaleString() : 'never'}</td>
+        <td style="text-align:right;white-space:nowrap"><button class="btn ghost small" data-ureset type="button">RESET PASSWORD</button> ${me ? '' : '<button class="btn small c-red" data-udel type="button">REMOVE</button>'}</td></tr>`;
+    }).join('');
+  } catch (err) { $('usersBody').innerHTML = `<tr><td colspan="6" style="color:var(--bad)">${esc(err.message)}</td></tr>`; }
+}
+$('usersBtn').onclick = () => { $('usersOverlay').classList.add('open'); renderUsers(); };
+$('usersClose').onclick = () => $('usersOverlay').classList.remove('open');
+$('uAdd').onclick = async () => {
+  try {
+    const d = await usersCall({ action: 'add', name: $('uName').value, email: $('uEmail').value, role: $('uRole').value });
+    toast(`Added — starting password: ${d.password}`, 6000); $('uName').value = ''; $('uEmail').value = ''; renderUsers();
+  } catch (err) { toast(err.message); }
+};
+$('usersBody').addEventListener('change', async (e) => {
+  const tr = e.target.closest('[data-u]'); if (!tr) return;
+  const email = tr.dataset.u;
+  try {
+    if (e.target.matches('[data-urole]')) await usersCall({ action: 'update', email, role: e.target.value });
+    if (e.target.matches('[data-uact]')) await usersCall({ action: 'update', email, active: e.target.checked });
+    toast('Saved'); renderUsers();
+  } catch (err) { toast(err.message); renderUsers(); }
+});
+$('usersBody').addEventListener('click', async (e) => {
+  const tr = e.target.closest('[data-u]'); if (!tr) return;
+  const email = tr.dataset.u;
+  try {
+    if (e.target.matches('[data-ureset]')) { const d = await usersCall({ action: 'reset', email }); toast(`Password reset to ${d.password}`, 6000); }
+    if (e.target.matches('[data-udel]')) {
+      if (e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = 'SURE?'; return; }
+      await usersCall({ action: 'delete', email }); toast('Removed'); renderUsers();
+    }
+  } catch (err) { toast(err.message); }
+});
+
 // ---------------- SUPER ADMIN ----------------
 const isSuper = () => { try { return sessionStorage.getItem('dupcheck:super') === '1'; } catch { return false; } };
 function setSuper(on) {
@@ -2386,6 +2561,7 @@ function setSuper(on) {
 $('superBtn').onclick = () => {
   if (isSuper()) { setSuper(false); toast('Super admin off'); return; }
   if (isDemo()) { setSuper(true); toast('Super admin on (demo)'); return; }
+  if (isAdminUser()) { setSuper(true); toast('Super admin on'); return; }
   $('pinInput').value = ''; $('pinErr').textContent = '';
   $('pinBox').classList.add('open'); setTimeout(() => $('pinInput').focus(), 50);
 };
@@ -2825,7 +3001,7 @@ if (new URLSearchParams(location.search).has('demo') || read('dupcheck:demo') ==
   // No live API here (artifact preview, local file) → open with demo data
   const goDemo = () => { if (isDemo()) return; $('demoToggle').checked = true; document.body.classList.add('demo'); updateStatus(); loadAllDemo(); };
   if (location.protocol === 'file:') goDemo();
-  else fetch('/api/role', { method: 'GET' }).then((r) => { if (r.status !== 405) goDemo(); else dbInit().catch(() => {}).finally(loadAllLive); }).catch(goDemo);
+  else fetch('/api/role', { method: 'GET' }).then((r) => { if (r.status !== 405) goDemo(); else authInit().catch(() => {}).then(() => dbInit().catch(() => {})).finally(loadAllLive); }).catch(goDemo);
 }
 
 document.addEventListener('click', (e) => {

@@ -1,3 +1,4 @@
+const A = require('./_auth');
 // Merge — Metabase proxy
 // Env: METABASE_HOST, METABASE_API_KEY,
 //      SETS_QUESTION_ID, INSERTS_QUESTION_ID, PLAYERS_QUESTION_ID, PARALLELS_QUESTION_ID
@@ -43,6 +44,7 @@ async function questionTags(host, key, id) {
 }
 
 module.exports = async (req, res) => {
+  const me = await A.requireUser(req, res); if (!me) return;
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'POST only' });
     return;

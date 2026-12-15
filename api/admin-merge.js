@@ -3,6 +3,7 @@
 // Only super admins (SUPER_ADMIN_PIN) can call it. The admin token never leaves the server.
 const LEVELS = ['sets', 'inserts', 'players', 'parallels'];
 const db = require('./db');
+const A = require('./_auth');
 
 // ---- Admin sign-in: same as ORDER-BOT / TAG-BOT / ev-bot ----
 // A SuperTokens session is made for ADMIN_SESSION_USER_ID and sent to admin-api as the sAccessToken cookie.
@@ -82,8 +83,11 @@ module.exports = async (req, res) => {
   let body = req.body || {};
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
 
+  const me = await A.requireUser(req, res); if (!me) return;
   const pin = process.env.SUPER_ADMIN_PIN;
-  if (!pin || String(body.pin || '') !== pin) return res.status(401).json({ error: 'Super admin PIN required' });
+  const pinOk = !!pin && String(body.pin || '') === pin;
+  if (me.role !== 'admin' && !pinOk) return res.status(403).json({ error: 'Admins only (or super admin PIN)' });
+  const runBy = me.open ? null : me.email;
 
   if (body.warm) {   // opened Confirm Merge: sign in to admin now so MERGE is quick
     try { if (stReady() && !process.env.ADMIN_API_TOKEN && !process.env.ADMIN_API_COOKIE) await stToken(false); return res.status(200).json({ warm: true }); }
@@ -174,7 +178,7 @@ module.exports = async (req, res) => {
     try {
       const q = await db.init();
       for (const x of real) {
-        await q`INSERT INTO admin_runs (qid, type, from_id, into_id, ok, steps, error) VALUES (${x.qid || null}, ${x.type}, ${x.fromId}, ${x.intoId}, ${!!x.ok}, ${JSON.stringify(x.steps || [])}, ${x.error || null})`;
+        await q`INSERT INTO admin_runs (qid, type, from_id, into_id, ok, steps, error, run_by) VALUES (${x.qid || null}, ${x.type}, ${x.fromId}, ${x.intoId}, ${!!x.ok}, ${JSON.stringify(x.steps || [])}, ${x.error || null}, ${runBy})`;
         if (x.qid) await q`UPDATE merges SET status = ${x.ok ? 'done' : 'failed'}, via_api = via_api OR ${!!x.ok}, done_at = CASE WHEN ${!!x.ok} THEN now() ELSE done_at END, error = ${x.ok ? null : (x.error || null)}, updated_at = now() WHERE qid = ${x.qid}`;
       }
     } catch (e) { console.error('db log failed', e); }

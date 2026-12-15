@@ -88,3 +88,11 @@ Without `DATABASE_URL` the app keeps working from browser storage only.
 All four queries return a `NOTE` column (admin's note on the set / insert / card type / parallel, read with OBJECT_CONSTRUCT so a missing column never errors).
 Update the Metabase questions with the SQL in `sql/` to get it. Players also show Edition · Rarity · Holo · Shadowless · Full Art;
 any difference is highlighted and the match shows CHECK (yellow) instead of EXACT — a warning, not a block.
+
+## Sign-in + users
+When `DATABASE_URL` is set, everyone signs in with email + password (Neon `users` table, scrypt-hashed passwords, 30-day signed cookie).
+- First run creates the first admin from `ADMIN_EMAIL` / `ADMIN_NAME` (default alan@arenaclub.com, password `Alan123` unless `ADMIN_PASSWORD` is set). Change it from **Password** in the header.
+- Admins see **👥 Users**: add people (starting password = first name + 123), switch Member ↔ Admin, turn accounts on/off, reset passwords, remove.
+- Admins are super admins automatically (manual merge, overrides, RUN IN ADMIN). Members can browse and queue; writing to admin needs an admin (or the old `SUPER_ADMIN_PIN`).
+- Every API (`/api/metabase`, `/api/store`, `/api/admin-merge`, `/api/health`) needs a signed-in user. Each admin write is logged with who ran it (`admin_runs.run_by`).
+- Set `SESSION_SECRET` in Vercel (any long random string).
