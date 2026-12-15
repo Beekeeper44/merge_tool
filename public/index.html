@@ -644,6 +644,9 @@
   .pmid .arr { font-size: 26px; line-height: 1; }
   .pmid .why { font-size: 11px; color: var(--muted); } .pmid .why.bad { color: var(--bad); font-weight: 700; } .pmid .dif { color: #ffd23f; }
   @media (max-width: 1100px) { .ppair { grid-template-columns: 26px 1fr; } .ppair .pmid { grid-column: 2; flex-direction: row; flex-wrap: wrap; } .ppair .ptile.m { grid-column: 2; } .pattrs { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+  td.notecell { color: #ffe9a8; }
+  td.notediff { color: #ffd23f; font-weight: 800; background: rgba(255,210,63,.10); }
+  .chip.notewarn { color: #ffd23f !important; border-color: #ffd23f !important; background: rgba(255,210,63,.12) !important; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -909,7 +912,7 @@ const VIEWS = {
     ],
     hint: 'Same set entered more than once in a sport: same Set ID code (e.g. BB C 1992), or — when there is no code — the same name ignoring case, punctuation and filler words. Archived cards are never counted.',
     nameField: 'SET_NAME', idField: 'SET_UUID', idLabel: 'Set UUID', label: 'Set',
-    extra: [['SET_ID', 'Set ID'], ['YEAR', 'Year'], ['BRAND', 'Brand'], ['LABEL_SET_NAME', 'Label name']],
+    extra: [['SET_ID', 'Set ID'], ['YEAR', 'Year'], ['BRAND', 'Brand'], ['LABEL_SET_NAME', 'Label name'], ['NOTE', 'Note']],
     title: (r) => [r.CATEGORY],
   },
   inserts: {
@@ -923,7 +926,7 @@ const VIEWS = {
     ],
     hint: 'Same insert entered more than once in a set. The name must match (words from the set name ignored, Sig/Auto/Mem expanded, so "Legends Sig." = "Absolute Legends Sig.") AND the Insert ID must match (e.g. MEGen). A different Insert ID is blocked.',
     nameField: 'INSERT_NAME', idField: 'INSERT_UUID', idLabel: 'Insert UUID', label: 'Insert',
-    extra: [['INSERT_ID', 'Insert ID'], ['LABEL_SET_NAME', 'Label name'], ['SET_ID', 'Set ID']],
+    extra: [['INSERT_ID', 'Insert ID'], ['LABEL_SET_NAME', 'Label name'], ['SET_ID', 'Set ID'], ['NOTE', 'Note']],
     title: (r) => [r.CATEGORY, r.SET_NAME],
   },
   players: {
@@ -938,7 +941,7 @@ const VIEWS = {
     ],
     hint: 'Same player card entered more than once in a set. Must match: first AND last name (case, extra spaces and dots ignored — "A.J. Brown" = "AJ Brown"), the same insert, and the EXACT card # ("#125" = "125", but "125a" is different). Cards with no card # are never matched. Pokémon / TCG: 1st Edition, Shadowless, Full Art and rarity (e.g. Secret Rare) must match too.',
     nameField: 'PLAYER_NAME', idField: 'CARD_TYPE_ID', idLabel: 'Card type ID', label: 'Player',
-    extra: [['INSERT_NAME', 'Insert'], ['SET_NUMBER', 'Card #'], ['LABEL_SET_NAME', 'Label name'], ['SET_ID', 'Set ID'], ['INSERT_ID', 'Insert ID']],
+    extra: [['INSERT_NAME', 'Insert'], ['SET_NUMBER', 'Card #'], ['LABEL_SET_NAME', 'Label name'], ['SET_ID', 'Set ID'], ['INSERT_ID', 'Insert ID'], ['NOTE', 'Note']],
     title: (r) => [r.CATEGORY, r.SET_NAME],
   },
   parallels: {
@@ -954,7 +957,7 @@ const VIEWS = {
     ],
     hint: 'One row per parallel ID — a parallel like Pink is shared by every card in its insert, so the same ID is never a duplicate. Flagged: 2+ different parallel IDs in the same insert. Name AND total must match exactly (only case, spaces and punctuation ignored): "Gold /10" = "gold /10", but "Gold /10" ≠ "Gold /25" ≠ "Gold" with no total, and "Gold" ≠ "Golds".',
     nameField: 'PARALLEL_NAME', idField: 'PARALLEL_ID', idLabel: 'Parallel ID', label: 'Parallel',
-    extra: [['PARALLEL_TOTAL', 'Numbered'], ['LABEL_SET_NAME', 'Label name'], ['SET_ID', 'Set ID'], ['INSERT_ID', 'Insert ID']],
+    extra: [['PARALLEL_TOTAL', 'Numbered'], ['LABEL_SET_NAME', 'Label name'], ['SET_ID', 'Set ID'], ['INSERT_ID', 'Insert ID'], ['NOTE', 'Note']],
     title: (r) => [r.CATEGORY, r.SET_NAME, r.INSERT_NAME, r.PLAYER_NAME],
   },
 };
@@ -1036,6 +1039,7 @@ const DEMO_ROWS = {
   ]);
   // demo notes (live data gets NOTE from the queries)
   DEMO_ROWS.inserts.forEach((r, i) => { if (i % 2 === 0) r.NOTE = 'Blank Note Base'; });
+  DEMO_ROWS.sets.filter((r) => r.SET_ID === 'BB CUWTE 1992').forEach((r, i) => { r.NOTE = i ? '1992 Classic Update Tiffany' : '1992 Classic Update'; });   // different notes = different products
   DEMO_ROWS.players.forEach((r, i) => { if (i % 3 === 0) r.NOTE = r.PLAYER_NAME; });
   DEMO_ROWS.players.filter((r) => r.PLAYER_NAME && r.PLAYER_NAME.trim() === 'Bulbasaur').forEach((r) => { r.RARITY = 'Illustration Rare'; r.FULL_ART = true; r.EDITION = null; r.SHADOWLESS = false; });
   DEMO_ROWS.parallels.filter((r) => r.CATEGORY === 'pokemon').forEach((r) => { r.RARITY = 'Illustration Rare'; r.FULL_ART = true; r.SHADOWLESS = false; });
@@ -1303,12 +1307,12 @@ function render() {
     const body = g.rows.map((r, i) => `
       <tr>
         <td class="name"><span style="display:inline-flex;gap:10px;align-items:center">${thumbHtml(r)}<span>${esc(r[cfg.nameField] || '(blank)')}${i === 0 && g.rows.length > 1 ? '<span class="keep">KEEP</span>' : ''}${view === 'players' || view === 'parallels' ? tcgBadges(r) : ''}</span></span></td>
-        ${cfg.extra.map(([f]) => `<td>${esc(f === 'PARALLEL_TOTAL' ? (r[f] != null && r[f] !== '' ? '/' + r[f] : 'Not numbered') : f === 'BRAND' || f === 'CATEGORY' ? prettyCat(r[f]) || '—' : (r[f] ?? '—'))}</td>`).join('')}
+        ${cfg.extra.map(([f]) => f === 'NOTE' ? `<td class="${noteKey(r) !== noteKey(g.rows[0]) ? 'notediff' : noteTxt(r) ? 'notecell' : ''}">${esc(noteTxt(r) || '—')}</td>` : `<td>${esc(f === 'PARALLEL_TOTAL' ? (r[f] != null && r[f] !== '' ? '/' + r[f] : 'Not numbered') : f === 'BRAND' || f === 'CATEGORY' ? prettyCat(r[f]) || '—' : (r[f] ?? '—'))}</td>`).join('')}
         <td class="num">${Number(r.CARD_COUNT || 0).toLocaleString()}</td>
         <td><span class="id" data-copy="${esc(r[cfg.idField])}" title="Click to copy">${esc(r[cfg.idField])}</span></td>
         <td>${adminLinks(r)}</td>
       </tr>`).join('');
-    const COLW = { SET_ID: 130, LABEL_SET_NAME: 170, YEAR: 70, BRAND: 95, PARALLEL_TOTAL: 130, INSERT_ID: 95, SET_NUMBER: 75, INSERT_NAME: 130, PARALLEL_LABEL_NAME: 150 };
+    const COLW = { NOTE: 190, SET_ID: 130, LABEL_SET_NAME: 170, YEAR: 70, BRAND: 95, PARALLEL_TOTAL: 130, INSERT_ID: 95, SET_NUMBER: 75, INSERT_NAME: 130, PARALLEL_LABEL_NAME: 150 };
     const nExtra = cfg.extra.length;
     const table = `<div class="gt-wrap"><table class="gt"><colgroup><col style="width:210px">${cfg.extra.map(([f]) => `<col style="width:${COLW[f] || 120}px">`).join('')}<col style="width:75px"><col style="width:${view === 'sets' ? 150 : 160}px"><col style="width:230px"></colgroup>
           <thead><tr>
@@ -1337,6 +1341,7 @@ function render() {
           <div class="title">${title}</div>
           <span class="chip">match: ${esc(first.MATCH_KEY || '(blank)')}</span>
           <span class="chip warn">${g.rows.length} variants · ${g.cards.toLocaleString()} cards</span>
+          ${new Set(g.rows.map(noteKey).filter(Boolean)).size > 1 ? '<span class="chip notewarn" title="Different notes usually mean different products — check before merging">⚠ NOTES DIFFER</span>' : ''}
           <div class="spacer"></div>
           ${view === 'sets' ? `<button class="btn small" data-plan="${esc(g.key)}">MERGE PLAN</button>` : ''}
           <button class="btn purple small" data-open="${esc(g.key)}">FIND MERGE</button>
@@ -1441,7 +1446,18 @@ function tcgDiff(a, b) {
   }
   return '';
 }
+const noteTxt = (r) => String(r.NOTE ?? r.NOTES ?? '').trim();
+const noteKey = (r) => noteTxt(r).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// two different notes = two different products (e.g. "1990 Topps" vs "1990 Topps Tiffany")
+function noteBlock(a, b) {
+  const na = noteKey(a), nb = noteKey(b);
+  if (!na || !nb || na === nb) return '';
+  const wa = new Set(na.split(' ')), wb = new Set(nb.split(' '));
+  const extra = [...wa].filter((w) => !wb.has(w)).concat([...wb].filter((w) => !wa.has(w)));
+  return `note differs — "${noteTxt(a)}" vs "${noteTxt(b)}"${extra.length ? ` (${extra.join(', ')})` : ''}`;
+}
 function blockReason(v, a, b) {
+  const nbk = noteBlock(a, b); if (nbk) return nbk;
   if ((v === 'players' || v === 'parallels') && tcgDiff(a, b)) return tcgDiff(a, b);
   if (v === 'inserts' && normCode(a.INSERT_ID) !== normCode(b.INSERT_ID)) return `Insert ID differs (${a.INSERT_ID || '—'} vs ${b.INSERT_ID || '—'})`;
   if (v === 'players') {
