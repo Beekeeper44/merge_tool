@@ -16,7 +16,21 @@ function stReady() { return !!(envv('SUPERTOKENS_CONNECTION_URI') && envv('SUPER
 let stInflight = null;
 function stToken(force) {
   if (!force && stCache && stCache.exp - Date.now() > 60000) return Promise.resolve(stCache.token);
-  if (!stInflight) stInflight = stNew().finally(() => { stInflight = null; });
+  if (!stInflight) stInflight = (async () => {
+    if (!force && db.enabled()) {   // another instance may already have a fresh session
+      try {
+        const q = await db.init();
+        await q`CREATE TABLE IF NOT EXISTS kv (k text PRIMARY KEY, v text, exp bigint)`;
+        const [row] = await q`SELECT v, exp FROM kv WHERE k = ${'st:' + SESSION_USER()}`;
+        if (row && Number(row.exp) - Date.now() > 120000) { stCache = { token: row.v, exp: Number(row.exp) }; return row.v; }
+      } catch { /* fall through to a new session */ }
+    }
+    const t = await stNew();
+    if (db.enabled()) {
+      try { const q = await db.init(); await q`INSERT INTO kv (k, v, exp) VALUES (${'st:' + SESSION_USER()}, ${t}, ${stCache.exp}) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, exp = EXCLUDED.exp`; } catch {}
+    }
+    return t;
+  })().finally(() => { stInflight = null; });
   return stInflight;
 }
 // The claims admin's own SuperTokens SDK puts in a session (same as ORDER CHECK / ev-bot):
@@ -172,6 +186,7 @@ module.exports = async (req, res) => {
     if (!st) { results.push({ ...r, ok: false, error: `Not set up yet for ${x.type}: add MERGE_${x.type.toUpperCase()}_URL in Vercel` }); if (!body.dryRun) break; continue; }
     if (!UUID.test(x.fromId || '') || !UUID.test(x.intoId || '') || x.fromId === x.intoId) { results.push({ ...r, ok: false, error: 'Bad IDs' }); if (!body.dryRun) break; continue; }
     const ctx = { ...x, startedAt: new Date().toISOString() };
+    const ms = {}; let t0 = Date.now();
     if (body.dryRun) {
       const [main, dup] = await Promise.all([lookup(x.type, x.intoId), lookup(x.type, x.fromId)]);
       const problems = [];
@@ -191,23 +206,26 @@ module.exports = async (req, res) => {
       if (main.status === 'archived') problems.push('main is archived');
       if (dup.status === 'archived') problems.push('duplicate is already archived (merged?)');
       if (main.mergerId) problems.push('main was already merged into another parallel');
-      if (problems.length) { results.push({ ...r, ok: false, checkFailed: true, check: { main, dup }, error: problems.join('; ') }); break; }
+      ms.check = Date.now() - t0;
+      if (problems.length) { results.push({ ...r, ok: false, checkFailed: true, check: { main, dup }, error: problems.join('; '), ms }); break; }
     }
     if (!haveAuth) { results.push({ ...r, ok: false, error: 'Admin is not connected: link SUPERTOKENS_CONNECTION_URI and SUPERTOKENS_API_KEY to this Vercel project (same as ORDER-BOT), then redeploy' }); break; }
     let failed = null; const log = [];
     for (const c of st) {
       const call = { url: fill(c.url, ctx), method: c.method, body: c.body ? fill(c.body, ctx) : undefined };
+      t0 = Date.now();
       try {
         const resp = await adminCall(call.url, { method: call.method, body: call.method === 'GET' ? undefined : call.body });
         const text = await resp.text();
         log.push(`${call.method} ${call.url.replace(API, '')} → ${resp.status}`);
+        ms[call.method === 'PATCH' ? 'patch' : /merge/.test(call.url) ? 'merge' : call.method.toLowerCase()] = Date.now() - t0;
         if (!resp.ok) {
           failed = { status: resp.status, response: text.slice(0, 400), error: resp.status === 401 || resp.status === 403 ? (/cloudflare|attention required|just a moment/i.test(text) ? `Blocked by Cloudflare before reaching admin (HTTP ${resp.status})` : `Admin login rejected (HTTP ${resp.status}) on ${call.method} ${call.url.replace(API, '')} via ${useST ? 'SuperTokens' : token ? 'ADMIN_API_TOKEN' : 'ADMIN_API_COOKIE'}: ${text.replace(/\s+/g, ' ').slice(0, 160)}`) : `HTTP ${resp.status} on ${call.method} ${call.url.replace(API, '')}: ${text.slice(0, 200)}` };
           break;
         }
       } catch (e) { failed = { error: String(e) }; break; }
     }
-    results.push({ ...r, ok: !failed, steps: log, ...(failed || {}) });
+    results.push({ ...r, ok: !failed, steps: log, ms, ...(failed || {}) });
     if (failed) break;   // keep run order: stop at the first failure
   }
   // log every real write to Neon (if connected) — kept even if the browser closes mid-run

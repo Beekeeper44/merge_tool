@@ -673,6 +673,18 @@
   .users-t td { padding: 9px 8px; border-bottom: 1px solid #141d14; }
   .users-t tr.off td { opacity: .5; }
   .tog { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; } .tog input { accent-color: #39ff14; width: 16px; height: 16px; }
+  .bg-tray { position: fixed; right: 18px; bottom: 18px; z-index: 60; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 8px; }
+  .bg-tray[hidden] { display: none; }
+  .bg-job { border: 1.5px solid #b86bff; background: rgba(18,10,26,.96); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  .bg-job.ok { border-color: #39ff14; background: rgba(8,22,8,.96); } .bg-job.bad { border-color: #ff4d6d; background: rgba(30,8,12,.96); }
+  .bj-h { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: .6px; color: #d9b3ff; }
+  .bg-job.ok .bj-h { color: #39ff14; } .bg-job.bad .bj-h { color: #ff6b81; }
+  .bj-h em { font-style: normal; color: var(--muted); font-weight: 600; }
+  .bj-h button, .bj-b button { font: inherit; font-size: 11px; font-weight: 800; background: none; border: 1.5px solid currentColor; color: inherit; border-radius: 999px; padding: 2px 9px; cursor: pointer; }
+  .bj-n { margin-top: 4px; } .bj-n b { font-size: 10.5px; letter-spacing: 1px; color: var(--muted); margin-right: 4px; }
+  .bj-ms { margin-top: 3px; font-size: 11px; color: var(--muted); }
+  .bj-err { margin-top: 5px; color: #ffb3c0; overflow-wrap: anywhere; } .bj-b { margin-top: 6px; color: #39ff14; }
+  .bg-job .spin { display: inline-block; animation: spin 1s linear infinite; }
 </style>
 </head>
 <body>
@@ -912,6 +924,7 @@
     <table class="users-t"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Last sign-in</th><th></th></tr></thead><tbody id="usersBody"></tbody></table>
   </div>
 </div>
+<div class="bg-tray" id="bgTray" hidden></div>
 <div class="confirm" id="pinBox">
   <div class="box" style="max-width:420px">
     <h3>SUPER ADMIN</h3>
@@ -1789,31 +1802,56 @@ async function confirmMerge(into) {
     return;
   }
 
-  // Live write: 1) check  2) suggest merge  3) confirm merge
-  const item = [{ qid: entry.qid, type: v, fromId: entry.fromId, intoId: entry.intoId, order: 1 }];
-  const steps = (state) => `<ol>${['Check both in admin', `Start merge (suggest ${esc(rowName(v, gone))})`, 'Confirm merge — duplicate archived'].map((t, i) => `<li class="${state[i] || ''}">${t}${state[i] === 'done' ? ' ✓' : state[i] === 'fail' ? ' ✗' : ''}</li>`).join('')}</ol>`;
-  const fail = (msg, st) => {
-    const qq = loadQueue(); const e = qq.find((x) => x.qid === entry.qid); if (e) Object.assign(e, { status: 'failed', error: msg }); saveQueue(qq);
-    cmStatus('bad', '✗ MERGE FAILED IN ADMIN', steps(st) + `<div class="msg2">${esc(msg)}</div><div class="msg2">${st[1] === 'done' ? 'The merge was started in admin but not confirmed — RETRY, or finish it on admin\'s Find Merge page.' : 'Nothing was changed in admin.'} It stays in the Merge queue as FAILED.</div>`, 100,
-      `<button class="p" type="button" data-cmretry="${esc(entry.qid)}">RETRY</button><button class="g" type="button" data-cmdone>CLOSE</button>`);
-  };
-  try {
-    cmStatus('run', 'WRITING TO ADMIN…', steps(['run', 'run', 'run']) + `<div class="msg2">Merging <b>${esc(rowName(v, gone))}</b> into <b>${esc(rowName(v, keep))}</b>…</div>`, 'ind');
-    const d = await callAdmin(false, item, { check: true });   // one call: check + start + confirm
-    const r = d.results[0];
-    if (!r || !r.ok) {
-      const st = r && r.checkFailed ? ['fail'] : r && r.steps && r.steps.length ? ['done', 'done', 'fail'] : ['done', 'fail'];
-      return fail((r && (r.error || `HTTP ${r.status} ${r.response || ''}`)) || 'Admin did not answer', st);
-    }
-    const qq = loadQueue(); const e = qq.find((x) => x.qid === entry.qid);
-    if (e) Object.assign(e, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); saveQueue(qq);
-    const total = Number(keep.CARD_COUNT || 0) + Number(gone.CARD_COUNT || 0);
-    applyLocalMerge(v, gone, keep, entry.qid);
-    cmStatus('ok', `✓ MERGED IN ADMIN — NOW ONE ${TYPE_LABEL[v].toUpperCase()}`, steps(['done', 'done', 'done']) +
-      `<div class="msg2"><b>${esc(rowName(v, keep))}</b> · ${esc(rowId(v, keep))} · <b style="color:var(--neon)">${total.toLocaleString()} cards</b> — ${esc(rowName(v, gone))} is archived.</div>`, 100, done);
-    toast('Merged in admin ✓');
-  } catch (err) { fail(err.message, ['fail']); }
+  // Live write runs in the background (tray, bottom right) — keep working while admin finishes
+  bgMerge({ entry, v, gone, keep, groupKey: entry.groupKey });
+  cmFinish();
 }
+
+// ---- background writes: tray in the corner, several can run at once ----
+const bg = { jobs: [] };
+const fmtS = (n) => (n / 1000).toFixed(n < 10000 ? 1 : 0) + 's';
+function bgRender() {
+  const el = $('bgTray');
+  el.hidden = !bg.jobs.length;
+  el.innerHTML = bg.jobs.map((j) => {
+    const sec = Math.round(((j.end || Date.now()) - j.start) / 1000);
+    const head = j.state === 'run' ? `<span class="spin">◌</span> Writing to admin… <em>${sec}s</em>` : j.state === 'ok' ? `✓ Merged in admin <em>${sec}s</em>` : `✗ Merge failed`;
+    const ms = j.ms ? Object.entries(j.ms).map(([k, n]) => `${k} ${fmtS(n)}`).join(' · ') : '';
+    return `<div class="bg-job ${j.state}">
+      <div class="bj-h">${head}<span style="flex:1"></span>${j.state !== 'run' ? `<button type="button" data-bgx="${j.id}">✕</button>` : ''}</div>
+      <div class="bj-n"><b>${esc(j.label)}</b> ${esc(rowName(j.v, j.gone))} → ${esc(rowName(j.v, j.keep))}</div>
+      ${ms ? `<div class="bj-ms">${ms}</div>` : ''}
+      ${j.state === 'bad' ? `<div class="bj-err">${esc(j.error)}</div><div class="bj-b"><button type="button" data-bgretry="${j.id}">RETRY</button></div>` : ''}
+    </div>`;
+  }).join('');
+}
+setInterval(() => { if (bg.jobs.some((j) => j.state === 'run')) bgRender(); }, 1000);
+window.addEventListener('beforeunload', (e) => { if (bg.jobs.some((j) => j.state === 'run')) { e.preventDefault(); e.returnValue = ''; } });
+async function bgMerge(job) {
+  job.id = job.id || job.entry.qid; job.label = TYPE_LABEL[job.v].toUpperCase(); job.state = 'run'; job.start = Date.now(); job.end = 0; job.ms = null;
+  if (!bg.jobs.includes(job)) bg.jobs.unshift(job);
+  const mark = (patch) => { const qq = loadQueue(); const e = qq.find((x) => x.qid === job.entry.qid); if (e) Object.assign(e, patch); saveQueue(qq); };
+  mark({ status: 'running', error: '' }); bgRender(); renderQueue && renderQueue();
+  try {
+    const d = await callAdmin(false, [{ qid: job.entry.qid, type: job.v, fromId: job.entry.fromId, intoId: job.entry.intoId, order: 1 }], { check: true });
+    const r = d.results[0]; job.ms = r && r.ms;
+    if (!r || !r.ok) throw new Error((r && (r.error || `HTTP ${r.status} ${r.response || ''}`)) || 'Admin did not answer');
+    mark({ status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' });
+    applyLocalMerge(job.v, job.gone, job.keep, job.entry.qid, job.groupKey);
+    job.state = 'ok'; job.end = Date.now();
+    toast(`Merged in admin ✓ ${rowName(job.v, job.gone)}`);
+    setTimeout(() => { bg.jobs = bg.jobs.filter((x) => x !== job); bgRender(); }, 8000);
+  } catch (err) {
+    job.state = 'bad'; job.end = Date.now(); job.error = err.message;
+    mark({ status: 'failed', error: err.message });
+  }
+  bgRender(); renderQueue && renderQueue(); updateBadges();
+  if (!$('confirm').classList.contains('open')) { if (mw) renderMerge(); else render(); }
+}
+document.addEventListener('click', (e) => {
+  const x = e.target.closest('[data-bgx]'); if (x) { bg.jobs = bg.jobs.filter((j) => j.id !== x.dataset.bgx); bgRender(); return; }
+  const rt = e.target.closest('[data-bgretry]'); if (rt) { const j = bg.jobs.find((k) => k.id === rt.dataset.bgretry); if (j) bgMerge(j); }
+});
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-cmdone]')) { cmFinish(); return; }
   const rt = e.target.closest('[data-cmretry]');
@@ -1824,7 +1862,7 @@ document.addEventListener('click', (e) => {
 });
 
 // Show the result right away: the duplicate disappears and its cards are added to the kept record.
-function applyLocalMerge(v, gone, keep, qid) {
+function applyLocalMerge(v, gone, keep, qid, groupKey) {
   const rows = state[v].rows;
   const k = rows.find((r) => rowId(v, r) === rowId(v, keep));
   const goneId = rowId(v, gone);
@@ -1834,10 +1872,11 @@ function applyLocalMerge(v, gone, keep, qid) {
     k.CARD_STATUSES = [...new Set([k.CARD_STATUSES, gone.CARD_STATUSES].filter(Boolean).join(', ').split(/,\s*/).filter(Boolean))].sort().join(', ');
     k.ALL_8AC = k.CARD_COUNT <= 10 ? [k.ALL_8AC || k.SAMPLE_8AC, gone.ALL_8AC || gone.SAMPLE_8AC].filter(Boolean).join(', ') : '';
   }
-  mw.lastQid = qid;
+  const gk = groupKey || (mw && mw.groupKey) || gone.GROUP_KEY || '';
+  if (mw) mw.lastQid = qid;
   // one record left in the group = resolved
-  const left = state[v].rows.filter((r) => r.GROUP_KEY === mw.groupKey);
-  if (left.length <= 1) store(mergedKey(mw.groupKey), '1');
+  const left = state[v].rows.filter((r) => r.GROUP_KEY === gk);
+  if (gk && left.length <= 1) store(mergedKeyFor(v, gk), '1');
   updateBadges();
 }
 
@@ -2461,7 +2500,7 @@ function setUser(u) {
   auth.user = u;
   $('meChip').hidden = !u; $('usersBtn').hidden = !isAdminUser();
   if (u) { $('meName').textContent = u.name || u.email; $('meName').title = u.email; $('meRole').textContent = u.role === 'admin' ? 'ADMIN' : 'MEMBER'; $('pwUser').value = u.email; }
-  if (isAdminUser()) setSuper(true);   // admins get super admin (manual merges, overrides, run in admin)
+  if (isAdminUser()) { setSuper(true); setTimeout(adminWarm, 500); }   // admins get super admin; sign in to admin early so merges start fast
   else if (u) setSuper(false);
 }
 async function authInit() {
