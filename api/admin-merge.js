@@ -11,6 +11,7 @@ const A = require('./_auth');
 const envv = (k, d = '') => String(process.env[k] || d).trim().replace(/^["']|["']$/g, '');
 const SESSION_USER = () => envv('ADMIN_SESSION_USER_ID', '2290bf05-5cae-4a26-89a8-1c1360166c7f');
 let stCache = null;
+let staticAuthBad = false;   // set once ADMIN_API_TOKEN/COOKIE is rejected — SuperTokens is used from then on
 function stReady() { return !!(envv('SUPERTOKENS_CONNECTION_URI') && envv('SUPERTOKENS_API_KEY') && SESSION_USER()); }
 let stInflight = null;
 function stToken(force) {
@@ -18,12 +19,39 @@ function stToken(force) {
   if (!stInflight) stInflight = stNew().finally(() => { stInflight = null; });
   return stInflight;
 }
+// The claims admin's own SuperTokens SDK puts in a session (same as ORDER CHECK / ev-bot):
+// the user's roles + permissions, and "MFA done" when ADMIN_SESSION_MFA_DONE=true. Admin answers 403 without them.
+async function sessionClaims(uri, headers) {
+  const now = Date.now(), out = {};
+  const tenant = envv('ADMIN_SESSION_TENANT_ID', 'public');
+  if (envv('SUPERTOKENS_USER_ROLES', 'true').toLowerCase() === 'true') {
+    try {
+      const q = encodeURIComponent(SESSION_USER());
+      let r = await fetch(`${uri}/${tenant}/recipe/user/roles?userId=${q}`, { headers });
+      if (r.status === 404) r = await fetch(`${uri}/recipe/user/roles?userId=${q}`, { headers });
+      const roles = (await r.json().catch(() => ({}))).roles || [];
+      const perms = new Set();
+      for (const role of roles) {
+        const pr = await fetch(`${uri}/recipe/role/permissions?role=${encodeURIComponent(role)}`, { headers }).then((x) => x.json()).catch(() => ({}));
+        (pr.permissions || []).forEach((p) => perms.add(p));
+      }
+      if (roles.length) { out['st-role'] = { v: roles, t: now }; out['st-perm'] = { v: [...perms], t: now }; }
+    } catch { /* no roles → plain session */ }
+  }
+  if (envv('ADMIN_SESSION_MFA_DONE', 'false').toLowerCase() === 'true') {
+    const factors = envv('ADMIN_SESSION_MFA_FACTORS', 'emailpassword,thirdparty,totp,otp-email,otp-phone,link-email,link-phone').split(',').map((x) => x.trim()).filter(Boolean);
+    out['st-mfa'] = { c: Object.fromEntries(factors.map((f) => [f, Math.floor(now / 1000) * 1000])), v: true };
+  }
+  return out;
+}
 async function stNew() {
   const uri = envv('SUPERTOKENS_CONNECTION_URI').replace(/\/$/, '');
+  const core = { 'api-key': envv('SUPERTOKENS_API_KEY'), 'cdi-version': envv('SUPERTOKENS_CDI_VERSION', '2.21') };
+  const claims = await sessionClaims(uri, { ...core, rid: 'userroles' });
   const r = await fetch(`${uri}/recipe/session`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'api-key': envv('SUPERTOKENS_API_KEY'), rid: 'session', 'cdi-version': envv('SUPERTOKENS_CDI_VERSION', '2.21') },
-    body: JSON.stringify({ userId: SESSION_USER(), userDataInJWT: {}, userDataInDatabase: {}, enableAntiCsrf: false, useDynamicSigningKey: true }),
+    headers: { 'content-type': 'application/json', ...core, rid: 'session' },
+    body: JSON.stringify({ userId: SESSION_USER(), userDataInJWT: claims, userDataInDatabase: {}, enableAntiCsrf: false, useDynamicSigningKey: true }),
   });
   const j = await r.json().catch(() => ({}));
   const t = j && j.accessToken && j.accessToken.token;
@@ -103,8 +131,9 @@ module.exports = async (req, res) => {
   const authPrefix = process.env.ADMIN_API_AUTH_PREFIX ?? 'Bearer ';
   const results = [];
   const cookie = process.env.ADMIN_API_COOKIE;
-  const useST = !token && !cookie && stReady();
-  const haveAuth = !!(token || cookie || useST);
+  // A stale ADMIN_API_TOKEN / ADMIN_API_COOKIE falls back to the SuperTokens sign-in automatically.
+  let useST = (!token && !cookie && stReady()) || (staticAuthBad && stReady());
+  const haveAuth = !!(token || cookie || stReady());
   async function headers(force) {
     if (useST) return { 'Content-Type': 'application/json', cookie: `sAccessToken=${await stToken(force)}`, 'st-auth-mode': 'cookie', rid: 'anti-csrf', origin: 'https://admin.arenaclub.com' };
     return { 'Content-Type': 'application/json', ...(token ? { [authHeader]: authPrefix + token, 'st-auth-mode': 'header', rid: 'session' } : {}), ...(cookie ? { Cookie: cookie } : {}) };
@@ -112,15 +141,24 @@ module.exports = async (req, res) => {
   // one retry with a fresh session on 401
   async function adminCall(url, opts) {
     let r = await fetch(url, { ...opts, headers: await headers(false) });
-    if (r.status === 401 && useST) r = await fetch(url, { ...opts, headers: await headers(true) });
+    if ((r.status === 401 || r.status === 403) && !useST && stReady()) {   // token/cookie expired → use SuperTokens
+      staticAuthBad = true; useST = true;
+      r = await fetch(url, { ...opts, headers: await headers(true) });
+    } else if ((r.status === 401 || r.status === 403) && useST) r = await fetch(url, { ...opts, headers: await headers(true) });   // fresh session
     return r;
   }
+  const why = async (r) => {   // readable reason for a 401/403
+    let t = ''; try { t = (await r.clone().text()).slice(0, 300); } catch {}
+    if (/cloudflare|cf-ray|attention required|just a moment/i.test(t)) return `blocked by Cloudflare before reaching admin (HTTP ${r.status})`;
+    const via = useST ? `SuperTokens session for user ${process.env.ADMIN_SESSION_USER_ID ? 'ADMIN_SESSION_USER_ID' : 'default (Alan)'}` : token ? 'ADMIN_API_TOKEN' : 'ADMIN_API_COOKIE';
+    return `admin login rejected (HTTP ${r.status}) via ${via}${t ? ` — ${t.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
+  };
   async function lookup(type, id) {
     if (!READ[type]) return { note: 'no read check for this level yet' };
     if (!haveAuth) return { note: 'no admin login set — cannot check' };
     try {
       const r = await adminCall(READ[type].replace('{id}', id), { method: 'GET' });
-      if (r.status === 401 || r.status === 403) return { error: `admin login rejected (HTTP ${r.status})` };
+      if (r.status === 401 || r.status === 403) return { error: await why(r) };
       if (r.status === 404) return { error: 'not found in admin' };
       if (!r.ok) return { error: `HTTP ${r.status}` };
       const d = await r.json();
@@ -164,7 +202,7 @@ module.exports = async (req, res) => {
         const text = await resp.text();
         log.push(`${call.method} ${call.url.replace(API, '')} → ${resp.status}`);
         if (!resp.ok) {
-          failed = { status: resp.status, response: text.slice(0, 400), error: resp.status === 401 || resp.status === 403 ? `Admin login rejected (HTTP ${resp.status}) — token/cookie expired or not allowed` : `HTTP ${resp.status} on ${call.method} ${call.url.replace(API, '')}: ${text.slice(0, 200)}` };
+          failed = { status: resp.status, response: text.slice(0, 400), error: resp.status === 401 || resp.status === 403 ? (/cloudflare|attention required|just a moment/i.test(text) ? `Blocked by Cloudflare before reaching admin (HTTP ${resp.status})` : `Admin login rejected (HTTP ${resp.status}) on ${call.method} ${call.url.replace(API, '')} via ${useST ? 'SuperTokens' : token ? 'ADMIN_API_TOKEN' : 'ADMIN_API_COOKIE'}: ${text.replace(/\s+/g, ' ').slice(0, 160)}`) : `HTTP ${resp.status} on ${call.method} ${call.url.replace(API, '')}: ${text.slice(0, 200)}` };
           break;
         }
       } catch (e) { failed = { error: String(e) }; break; }
