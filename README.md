@@ -96,3 +96,7 @@ When `DATABASE_URL` is set, everyone signs in with email + password (Neon `users
 - Admins are super admins automatically (manual merge, overrides, RUN IN ADMIN). Members can browse and queue; writing to admin needs an admin (or the old `SUPER_ADMIN_PIN`).
 - Every API (`/api/metabase`, `/api/store`, `/api/admin-merge`, `/api/health`) needs a signed-in user. Each admin write is logged with who ran it (`admin_runs.run_by`).
 - Set `SESSION_SECRET` in Vercel (any long random string).
+
+## Admin login troubleshooting (same fixes as ev-bot)
+- **403 "invalid claim … arena-admin-tenant":** admin only accepts sessions in its own tenant, `arena-admin`. Merge creates sessions there by default. If `ADMIN_SESSION_TENANT_ID` is set to anything else (e.g. `public`), change it to `arena-admin` or delete it, then redeploy.
+- **403 with st-mfa / st-role:** keep `ADMIN_SESSION_MFA_DONE=true`; roles + permissions are added to the session automatically.

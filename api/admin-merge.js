@@ -10,6 +10,9 @@ const A = require('./_auth');
 // Env: SUPERTOKENS_CONNECTION_URI, SUPERTOKENS_API_KEY (shared vars), ADMIN_SESSION_USER_ID (default: Alan Bailey)
 const envv = (k, d = '') => String(process.env[k] || d).trim().replace(/^["']|["']$/g, '');
 const SESSION_USER = () => envv('ADMIN_SESSION_USER_ID', '2290bf05-5cae-4a26-89a8-1c1360166c7f');
+// Admin sessions live in the "arena-admin" tenant (same fix as ev-bot); admin refuses sessions from any other tenant
+// (403 "invalid claim … arena-admin-tenant"). Override with ADMIN_SESSION_TENANT_ID.
+const TENANT = () => envv('ADMIN_SESSION_TENANT_ID', 'arena-admin');
 let stCache = null;
 let staticAuthBad = false;   // set once ADMIN_API_TOKEN/COOKIE is rejected — SuperTokens is used from then on
 function stReady() { return !!(envv('SUPERTOKENS_CONNECTION_URI') && envv('SUPERTOKENS_API_KEY') && SESSION_USER()); }
@@ -21,13 +24,13 @@ function stToken(force) {
       try {
         const q = await db.init();
         await q`CREATE TABLE IF NOT EXISTS kv (k text PRIMARY KEY, v text, exp bigint)`;
-        const [row] = await q`SELECT v, exp FROM kv WHERE k = ${'st:' + SESSION_USER()}`;
+        const [row] = await q`SELECT v, exp FROM kv WHERE k = ${'st:' + TENANT() + ':' + SESSION_USER()}`;
         if (row && Number(row.exp) - Date.now() > 120000) { stCache = { token: row.v, exp: Number(row.exp) }; return row.v; }
       } catch { /* fall through to a new session */ }
     }
     const t = await stNew();
     if (db.enabled()) {
-      try { const q = await db.init(); await q`INSERT INTO kv (k, v, exp) VALUES (${'st:' + SESSION_USER()}, ${t}, ${stCache.exp}) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, exp = EXCLUDED.exp`; } catch {}
+      try { const q = await db.init(); await q`INSERT INTO kv (k, v, exp) VALUES (${'st:' + TENANT() + ':' + SESSION_USER()}, ${t}, ${stCache.exp}) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, exp = EXCLUDED.exp`; } catch {}
     }
     return t;
   })().finally(() => { stInflight = null; });
@@ -37,7 +40,7 @@ function stToken(force) {
 // the user's roles + permissions, and "MFA done" when ADMIN_SESSION_MFA_DONE=true. Admin answers 403 without them.
 async function sessionClaims(uri, headers) {
   const now = Date.now(), out = {};
-  const tenant = envv('ADMIN_SESSION_TENANT_ID', 'public');
+  const tenant = TENANT();
   if (envv('SUPERTOKENS_USER_ROLES', 'true').toLowerCase() === 'true') {
     try {
       const q = encodeURIComponent(SESSION_USER());
@@ -62,7 +65,7 @@ async function stNew() {
   const uri = envv('SUPERTOKENS_CONNECTION_URI').replace(/\/$/, '');
   const core = { 'api-key': envv('SUPERTOKENS_API_KEY'), 'cdi-version': envv('SUPERTOKENS_CDI_VERSION', '2.21') };
   const claims = await sessionClaims(uri, { ...core, rid: 'userroles' });
-  const r = await fetch(`${uri}/recipe/session`, {
+  const r = await fetch(`${uri}${TENANT() === 'public' ? '' : '/' + TENANT()}/recipe/session`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...core, rid: 'session' },
     body: JSON.stringify({ userId: SESSION_USER(), userDataInJWT: claims, userDataInDatabase: {}, enableAntiCsrf: false, useDynamicSigningKey: true }),
@@ -165,7 +168,8 @@ module.exports = async (req, res) => {
     let t = ''; try { t = (await r.clone().text()).slice(0, 300); } catch {}
     if (/cloudflare|cf-ray|attention required|just a moment/i.test(t)) return `blocked by Cloudflare before reaching admin (HTTP ${r.status})`;
     const via = useST ? `SuperTokens session for user ${process.env.ADMIN_SESSION_USER_ID ? 'ADMIN_SESSION_USER_ID' : 'default (Alan)'}` : token ? 'ADMIN_API_TOKEN' : 'ADMIN_API_COOKIE';
-    return `admin login rejected (HTTP ${r.status}) via ${via}${t ? ` — ${t.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
+    const hint = /arena-admin-tenant/.test(t) ? ` → session is in tenant "${TENANT()}"; admin's tenant is arena-admin: set ADMIN_SESSION_TENANT_ID=arena-admin (or remove it) and redeploy` : '';
+    return `admin login rejected (HTTP ${r.status}) via ${via}${t ? ` — ${t.replace(/\s+/g, ' ').slice(0, 160)}` : ''}${hint}`;
   };
   async function lookup(type, id) {
     if (!READ[type]) return { note: 'no read check for this level yet' };
