@@ -245,3 +245,6 @@ module.exports = async (req, res) => {
   }
   res.status(200).json({ results, ran: results.filter((x) => x.ok && !x.dryRun).length });
 };
+
+// shared with api/admin-category.js (same admin sign-in + session cache)
+module.exports.adminAuth = { stReady, stToken, envv, API };
