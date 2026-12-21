@@ -21,6 +21,7 @@ const { stReady, stToken, envv, API, stDiag } = adminAuth;
 const TILES = {
   riftbound: { sets: () => envv('CATEGORY_RIFTBOUND_SETS_ID', '50326'), cards: () => envv('CATEGORY_RIFTBOUND_CARDS_ID', '50328') },
 };
+const MEM = new Map();   // Metabase rows per question, shared by warm function calls
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SPORT = /^[a-z0-9_:\- ]{2,40}$/i;
 
@@ -79,8 +80,31 @@ module.exports = async (req, res) => {
     const tile = TILES[req.query.tile || 'riftbound'];
     if (!tile) return res.status(400).json({ error: 'Unknown tile' });
     const view = req.query.view === 'cards' ? 'cards' : 'sets';
-    try { return res.status(200).json({ rows: await metabase(tile[view]()) }); }
-    catch (e) { return res.status(502).json({ error: String(e.message || e) }); }
+    const qid = tile[view](), key = `mbcache:${qid}`, ttl = Number(envv('CATEGORY_CACHE_SECONDS', '300')) * 1000;
+    const fresh = req.query.fresh === '1';
+    try {
+      if (!fresh) {
+        const hit = MEM.get(key);
+        if (hit && Date.now() - hit.at < ttl) return res.status(200).json({ rows: hit.rows, cachedAt: hit.at, cached: 'memory' });
+        if (db.enabled()) {
+          try {
+            const q = await db.init();
+            await q`CREATE TABLE IF NOT EXISTS kv (k text PRIMARY KEY, v text, exp bigint)`;
+            const [row] = await q`SELECT v, exp FROM kv WHERE k = ${key}`;
+            if (row && Number(row.exp) > Date.now()) {
+              const v = JSON.parse(row.v); MEM.set(key, v);
+              return res.status(200).json({ rows: v.rows, cachedAt: v.at, cached: 'neon' });
+            }
+          } catch { /* cache miss → Metabase */ }
+        }
+      }
+      const rows = await metabase(qid), v = { rows, at: Date.now() };
+      MEM.set(key, v);
+      if (db.enabled()) {
+        try { const q = await db.init(); await q`INSERT INTO kv (k, v, exp) VALUES (${key}, ${JSON.stringify(v)}, ${v.at + ttl}) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, exp = EXCLUDED.exp`; } catch {}
+      }
+      return res.status(200).json({ rows, cachedAt: v.at, cached: false });
+    } catch (e) { return res.status(502).json({ error: String(e.message || e) }); }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST' });
 
@@ -151,6 +175,10 @@ module.exports = async (req, res) => {
       const q = await db.init();
       for (const x of real) await q`INSERT INTO admin_runs (type, from_id, into_id, ok, steps, error, run_by) VALUES (${'category_' + kind}, ${x.id}, ${sport}, ${!!x.ok}, ${JSON.stringify(x.step ? [x.step] : [])}, ${x.error || null}, ${me.open ? null : me.email})`;
     } catch (e) { console.error('db log failed', e); }
+  }
+  if (real.some((x) => x.ok)) {   // sport changed in admin → cached rows are out of date
+    MEM.clear();
+    if (db.enabled()) { try { const q = await db.init(); await q`DELETE FROM kv WHERE k LIKE 'mbcache:%'`; } catch {} }
   }
   res.status(200).json({ results, ran: results.filter((x) => x.ok && !x.dryRun).length });
 };

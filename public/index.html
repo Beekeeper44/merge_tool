@@ -3034,8 +3034,12 @@ $('startClear').addEventListener('click', clearSearch);
 $('startForm').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); runStart(e); } });
 
 // Default view: every possible duplicate at all 4 levels (search is optional, to narrow)
+let mergeDataPending = false;   // Merge Data not loaded yet because Merge Category is showing
+const inCatMode = () => document.body.classList.contains('cat-mode') || (read('merge:mode') === 'category' || new URLSearchParams(location.search).get('mode') === 'category') && !document.body.dataset.modeSet;
 async function loadAllLive() {
   if (isDemo()) return loadAllDemo();
+  if (inCatMode()) { mergeDataPending = true; return; }   // load only the tab that's toggled on
+  mergeDataPending = false;
   const views = Object.keys(VIEWS);
   views.forEach((v) => Object.assign(state[v], { rows: [], filters: {}, searched: false, na: false, error: null, relatedCode: null, loading: true }));
   updateBadges();
@@ -3124,7 +3128,9 @@ const CT_DEMO = {
 const ct = { tile: 'riftbound', tab: 'cards', sets: [], cards: [], sel: new Set(), target: '', incCards: true, q: '', picked: new Set(), fLink: '', fSub: '', fSport: '', plan: null, running: false, loaded: null, cfg: null, log: [] };
 
 function ctMode(m, save) {
+  document.body.dataset.modeSet = '1';
   document.body.classList.toggle('cat-mode', m === 'category');
+  if (m !== 'category' && mergeDataPending && !isDemo()) loadAllLive();
   document.querySelectorAll('#modeSw button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
   if (save !== false) store('merge:mode', m === 'category' ? 'category' : undefined);
   if (m === 'category' && ct.loaded !== (isDemo() ? 'demo' : 'live')) ctLoad();
@@ -3133,20 +3139,23 @@ document.querySelectorAll('#modeSw button').forEach((b) => b.addEventListener('c
 document.querySelectorAll('#ctTiles [data-ctile]').forEach((b) => b.addEventListener('click', () => { ct.tile = b.dataset.ctile; ctLoad(); }));
 $('demoToggle').addEventListener('change', () => { ct.loaded = null; ct.plan = null; if (document.body.classList.contains('cat-mode')) ctLoad(); });
 
-async function ctFetch(view) {
-  if (isDemo()) return CT_DEMO[view];
-  const r = await fetch(`/api/admin-category?tile=${ct.tile}&view=${view}`);
+async function ctFetch(view, fresh) {
+  if (isDemo()) { ct.loadedAt = Date.now(); ct.cacheTxt = 'demo'; return CT_DEMO[view]; }
+  const t0 = performance.now();
+  const r = await fetch(`/api/admin-category?tile=${ct.tile}&view=${view}${fresh ? '&fresh=1' : ''}`);
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  ct.loadedAt = d.cachedAt || Date.now();
+  ct.cacheTxt = `${d.cached ? 'cached' : 'from Metabase'} · ${((performance.now() - t0) / 1000).toFixed(1)}s`;
   return d.rows || [];
 }
-async function ctLoad() {
+async function ctLoad(fresh) {
   const t = CT_TILES[ct.tile];
   ct.plan = null; ct.q = ''; ct.picked = new Set(); ct.fLink = ct.fSub = ct.fSport = '';
   if (!ct.target) ct.target = t.suggest;
   $('ctApp').innerHTML = `<div class="msg">Loading ${esc(t.name)} from Metabase…</div>`;
   try {
-    const cards = await ctFetch('cards');
+    const cards = await ctFetch('cards', fresh);
     ct.sets = []; ct.cards = cards; ct.loaded = isDemo() ? 'demo' : 'live';
     $('ctCount_' + ct.tile).textContent = cards.length;
     if (!isDemo() && !ct.cfg) fetch('/api/admin-category?config=1').then((r) => r.json()).then((c) => { ct.cfg = c; ctRender(); }).catch(() => {});
@@ -3181,10 +3190,13 @@ function ctRender() {
   const nPick = ct.picked.size, nC = ct.cards.filter((c) => ct.picked.has(c.CARD_TYPE_UUID) && c.SPORT !== ct.target).length;
   const todo = shown.filter((c) => c.SPORT !== ct.target && !ct.picked.has(c.CARD_TYPE_UUID)).length;
   const admin = isDemo() || !auth.on || isAdminUser();
-  const canRun = !!ct.plan && ct.plan.dry && !ct.running && !isDemo() && admin && !(ct.plan.jobs.some((j) => j.status === 'err'));
+  const canRun = ct.picked.size > 0 && !ct.running && !isDemo() && admin;
   const cfgTxt = ct.cfg ? `${ct.cfg.card.method} ${ct.cfg.card.url} · ${ct.cfg.card.body ? 'body ' + ct.cfg.card.body : 'reads the card type, then sends admin’s edit form with only sport changed'}` : '';
   $('ctApp').innerHTML = `
-    <div class="ct-title">${esc(t.name)}</div><div class="ct-sub">${esc(t.desc)} · ${ct.cards.length} card types</div>
+    <div class="ct-row" style="margin-top:16px"><div class="ct-title" style="margin:0">${esc(t.name)}</div><span style="flex:1"></span>
+      <span class="ct-sub">${ct.loadedAt ? 'loaded ' + new Date(ct.loadedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · ' + esc(ct.cacheTxt || '') : ''}</span>
+      <button class="btn small" type="button" id="ctRefresh" ${ct.running ? 'disabled' : ''} title="Re-run Metabase question 50328 now">↻ REFRESH</button></div>
+    <div class="ct-sub">${esc(t.desc)} · ${ct.cards.length} card types</div>
     <div class="ct-box">
       <div class="ct-row">
         <b>CHANGE SPORT TO</b>
@@ -3194,7 +3206,7 @@ function ctRender() {
       
         <span style="flex:1"></span>
         <button class="btn ghost" type="button" id="ctDry" ${ct.running ? 'disabled' : ''}>DRY RUN</button>
-        <button class="btn" type="button" id="ctRun" ${canRun ? '' : 'disabled'} title="Run a clean dry run first">RUN IN ADMIN</button>
+        <button class="btn" type="button" id="ctRun" ${canRun ? '' : 'disabled'} title="${isDemo() ? 'Turn Demo Data off to run in admin' : !admin ? 'Admins only' : ct.picked.size ? 'Change the selected card types in admin' : 'Select card types first'}">RUN IN ADMIN${ct.picked.size ? ` (${ct.picked.size})` : ''}</button>
       </div>
       <div class="ct-row" style="margin-top:10px">
         <span class="ct-sub">SELECT NEXT</span>
@@ -3283,10 +3295,11 @@ function ctBind() {
     } catch (e) { ct.diag = String(e.message || e); }
     $('ctDiagOut').textContent = ct.diag;
   };
+  $('ctRefresh').onclick = () => { ct.loaded = null; ctLoad(true); };
   $('ctDry').onclick = () => ctStart(true); $('ctRun').onclick = () => ctStart(false);
   document.querySelectorAll('[data-cttab]').forEach((b) => (b.onclick = () => { ct.tab = b.dataset.cttab; ctRender(); }));
   if ($('ctRetry')) $('ctRetry').onclick = ctRetry;
-  if ($('ctReload')) $('ctReload').onclick = () => { ct.loaded = null; ctLoad(); };
+  if ($('ctReload')) $('ctReload').onclick = () => { ct.loaded = null; ctLoad(true); };
   if ($('ctLog')) $('ctLog').onclick = ctDownload;
 }
 function ctSyncPicks(boxesDone) {
@@ -3298,7 +3311,7 @@ function ctSyncPicks(boxesDone) {
   document.querySelectorAll('[data-ctpick]').forEach((b) => (b.disabled = !todo));
   if ($('ctPickAllBtn')) $('ctPickAllBtn').textContent = `ALL SHOWN (${todo})`;
   if ($('ctPickClear')) $('ctPickClear').disabled = !nPick;
-  if ($('ctRun')) $('ctRun').disabled = true;
+  if ($('ctRun')) { const admin = isDemo() || !auth.on || isAdminUser(); $('ctRun').disabled = !(nPick > 0 && !ct.running && !isDemo() && admin); $('ctRun').textContent = 'RUN IN ADMIN' + (nPick ? ` (${nPick})` : ''); }
   if ($('ctPlan')) $('ctPlan').innerHTML = '';
   if (!boxesDone) document.querySelectorAll('#ctApp input[data-ctpickone]').forEach((b) => (b.checked = ct.picked.has(b.dataset.ctpickone)));
   if ($('ctPickAll')) $('ctPickAll').checked = shown.length > 0 && shown.every((c) => ct.picked.has(c.CARD_TYPE_UUID));
