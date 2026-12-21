@@ -694,7 +694,7 @@
   body.cat-mode #segFind, body.cat-mode #queueBtn, body.cat-mode #resetDemo, body.cat-mode #superBtn, body.cat-mode #linkBtn, body.cat-mode #dbBadge { display: none !important; }
   .tab.tile .ct-art { width: 100%; height: 138px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #1d3b24, #070c08); font-size: 34px; font-weight: 800; color: var(--neon); letter-spacing: 2px; }
   .tab.tile .tile-img.ct-logo { object-fit: contain; background: #000; padding: 10px; box-sizing: border-box; }
-  .ct-wrap { max-width: 1400px; margin: 0 auto; padding: 0 20px 40px; }
+  .ct-wrap { max-width: none; width: 100%; margin: 0; padding: 0 20px 40px; box-sizing: border-box; }
   .ct-box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 14px 0; }
   .ct-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .ct-row select, .ct-row input[type=text], .ct-q { background: #0b120c; color: var(--text); border: 1px solid var(--line); font: inherit; padding: 8px 10px; border-radius: 4px; }
@@ -703,11 +703,20 @@
   .ct-warn { color: #ffd166; font-size: 12px; margin-top: 8px; }
   .ct-tabs { display: flex; gap: 6px; align-items: center; margin: 10px 0; }
   .ct-tabs .tab.on { color: var(--neon); border-color: var(--neon); }
-  .ct-scroll { max-height: 62vh; overflow: auto; border: 1px solid var(--line); }
-  .ct-scroll table { width: 100%; border-collapse: collapse; }
-  .ct-scroll th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
-  .ct-scroll td, .ct-scroll th { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
-  .ct-scroll td img { height: 46px; border-radius: 3px; cursor: zoom-in; display: block; }
+  .ct-scroll { border: 1px solid var(--line); overflow-x: clip; }
+  .ct-scroll.errs { max-height: 200px; overflow-y: auto; }
+  .ct-scroll table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+  .ct-scroll.errs table { table-layout: auto; }
+  .ct-scroll .ct-pill { white-space: normal; }
+  .ct-scroll td.ct-sp { line-height: 1.9; }
+  .ct-scroll td img { max-width: 100%; }
+  .ct-scroll td img { transition: box-shadow .12s, transform .12s, outline-color .12s; outline: 1px solid transparent; }
+  .ct-scroll td img:hover { outline: 1px solid var(--neon); box-shadow: 0 0 10px var(--neon), 0 0 22px rgba(57,255,20,.45); transform: scale(1.06); }
+  .ct-scroll th { position: sticky; top: 0; background: var(--panel); z-index: 2; white-space: nowrap; }
+  .ct-scroll td { overflow-wrap: anywhere; }
+  .ct-scroll td .btn.small { padding: 4px 8px; }
+  .ct-scroll td, .ct-scroll th { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  .ct-scroll td img { height: 40px; border-radius: 3px; cursor: zoom-in; display: block; }
   .ct-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--neon-dim); color: var(--muted); white-space: nowrap; }
   .ct-pill.new { border-color: var(--neon); color: var(--neon); }
   .ct-pill.ok { background: var(--neon); color: #000; border-color: var(--neon); }
@@ -3162,7 +3171,7 @@ function ctPlanHTML() {
   return `<div class="ct-prog"><div style="width:${p.jobs.length ? (done / p.jobs.length) * 100 : 0}%"></div></div>
     <div>${p.dry ? 'DRY RUN' : 'RUN'}: ${nC} card types → <b>${esc(p.sport)}</b> · <span class="ct-pill ok">${ok} ok</span> ${bad.length ? `<span class="ct-pill err">${bad.length} failed</span>` : ''} ${done < p.jobs.length ? `<span class="ct-sub">${done}/${p.jobs.length}</span>` : ''}</div>
     ${p.sample ? `<div class="ct-req">${esc(p.sample)}</div>` : ''}
-    ${bad.length ? `<div class="ct-scroll" style="max-height:200px;margin-top:8px"><table>${bad.slice(0, 200).map((j) => `<tr><td>${esc(j.kind)}</td><td>${esc(j.label)}</td><td style="color:#ff9fb1">${esc(j.error)}</td></tr>`).join('')}</table></div>
+    ${bad.length ? `<div class="ct-scroll errs" style="margin-top:8px"><table>${bad.slice(0, 200).map((j) => `<tr><td>${esc(j.kind)}</td><td>${esc(j.label)}</td><td style="color:#ff9fb1">${esc(j.error)}</td></tr>`).join('')}</table></div>
       <button class="btn ghost small" type="button" id="ctRetry" style="margin-top:8px">RETRY FAILED</button>` : ''}
     ${!p.dry && done === p.jobs.length ? `<div style="margin-top:8px"><button class="btn small" type="button" id="ctReload">↻ RELOAD FROM METABASE</button> <button class="btn ghost small" type="button" id="ctLog">DOWNLOAD LOG</button> <span class="ct-sub">Metabase can take a few minutes to show the new sport.</span></div>` : ''}`;
 }
@@ -3173,7 +3182,7 @@ function ctRender() {
   const todo = shown.filter((c) => c.SPORT !== ct.target && !ct.picked.has(c.CARD_TYPE_UUID)).length;
   const admin = isDemo() || !auth.on || isAdminUser();
   const canRun = !!ct.plan && ct.plan.dry && !ct.running && !isDemo() && admin && !(ct.plan.jobs.some((j) => j.status === 'err'));
-  const cfgTxt = ct.cfg ? `${ct.cfg.set.method} ${ct.cfg.set.url} · ${ct.cfg.card.method} ${ct.cfg.card.url} · body ${ct.cfg.set.body}` : '';
+  const cfgTxt = ct.cfg ? `${ct.cfg.card.method} ${ct.cfg.card.url} · ${ct.cfg.card.body ? 'body ' + ct.cfg.card.body : 'reads the card type, then sends admin’s edit form with only sport changed'}` : '';
   $('ctApp').innerHTML = `
     <div class="ct-title">${esc(t.name)}</div><div class="ct-sub">${esc(t.desc)} · ${ct.cards.length} card types</div>
     <div class="ct-box">
@@ -3181,7 +3190,7 @@ function ctRender() {
         <b>CHANGE SPORT TO</b>
         <select id="ctSel">${CT_SPORTS.map((s) => `<option ${s === ct.target ? 'selected' : ''}>${s}</option>`).join('')}<option value="__custom" ${custom ? 'selected' : ''}>custom…</option></select>
         <input type="text" id="ctCustom" placeholder="e.g. riftbound" value="${custom ? esc(ct.target) : ''}" style="display:${custom ? 'inline-block' : 'none'};width:150px">
-        <span class="ct-sub"><b style="color:var(--neon)">${nPick}</b> selected → ${nC} will change${filtered ? ` · ${shown.length} of ${cards.length} shown` : ''}</span>
+        <span class="ct-sub" id="ctCountTxt"><b style="color:var(--neon)">${nPick}</b> selected → ${nC} will change${filtered ? ` · ${shown.length} of ${cards.length} shown` : ''}</span>
       
         <span style="flex:1"></span>
         <button class="btn ghost" type="button" id="ctDry" ${ct.running ? 'disabled' : ''}>DRY RUN</button>
@@ -3190,7 +3199,7 @@ function ctRender() {
       <div class="ct-row" style="margin-top:10px">
         <span class="ct-sub">SELECT NEXT</span>
         ${[1, 10, 100, 200].map((n) => `<button class="btn ghost small" type="button" data-ctpick="${n}" ${todo ? '' : 'disabled'}>${n}</button>`).join('')}
-        <button class="btn ghost small" type="button" data-ctpick="all" ${todo ? '' : 'disabled'}>ALL SHOWN (${todo})</button>
+        <button class="btn ghost small" type="button" data-ctpick="all" id="ctPickAllBtn" ${todo ? '' : 'disabled'}>ALL SHOWN (${todo})</button>
         <button class="btn ghost small" type="button" id="ctPickClear" ${nPick ? '' : 'disabled'}>✕ CLEAR SELECTION</button>
         <span class="ct-sub">picks from the rows shown, top down, skipping ones already ${esc(ct.target || '—')}</span>
       </div>
@@ -3227,38 +3236,62 @@ function ctCardsTable(cards) {
   const hasLinks = cards.some((c) => c.CARD_TYPE_ADMIN_URL);
   const lt = (c) => { const t = ctLinkType(c); return `<span class="ct-pill ${t === 'No link' ? 'err' : t === 'Order card' ? '' : 'new'}">${esc(t)}</span>`; };
   return `${hasLinks ? '' : `<div class="ct-warn" style="padding:8px">Question 50328 has no CARD_TYPE_ADMIN_URL column yet. Paste the links version of the query into 50328 to get admin links here.</div>`}
-    <table><thead><tr><th><input type="checkbox" id="ctPickAll" title="Select all shown" ${all.length && all.every((c) => ct.picked.has(c.CARD_TYPE_UUID)) ? 'checked' : ''}></th><th>Admin</th><th>Link</th><th>8AC</th><th>Front</th><th>Set ID</th><th>Insert</th><th>#</th><th>Card</th><th>Cards</th><th>Sport</th><th></th></tr></thead><tbody>
+    <table><colgroup><col style="width:34px"><col style="width:78px"><col style="width:13%"><col style="width:110px"><col style="width:52px"><col style="width:9%"><col><col style="width:58px"><col><col style="width:52px"><col style="width:15%"><col style="width:86px"></colgroup><thead><tr><th><input type="checkbox" id="ctPickAll" title="Select all shown" ${all.length && all.every((c) => ct.picked.has(c.CARD_TYPE_UUID)) ? 'checked' : ''}></th><th>Admin</th><th>Link</th><th>8AC</th><th>Front</th><th>Set ID</th><th>Insert</th><th>#</th><th>Card</th><th>Cards</th><th>Sport</th><th></th></tr></thead><tbody>
     ${rows.map((c) => `<tr>
       <td><input type="checkbox" data-ctpickone="${esc(c.CARD_TYPE_UUID)}" ${ct.picked.has(c.CARD_TYPE_UUID) ? 'checked' : ''}></td>
       <td>${c.CARD_TYPE_ADMIN_URL ? `<a href="${esc(c.CARD_TYPE_ADMIN_URL)}" target="_blank" rel="noopener" style="color:var(--neon);white-space:nowrap">Click Me</a>` : '<span class="ct-sub">—</span>'}</td>
       <td>${lt(c)}</td><td style="white-space:nowrap">${esc(ctAC(c.AC_NUMBER))}</td>
       <td>${ctImg(c.FRONT_PICTURE_URL, c.BACK_PICTURE_URL, `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}`)}</td>
       <td>${esc(c.SET_CODE)}</td><td>${esc(String(c.SUBSET_NAME || '').trim())}</td><td>${esc(c.SET_NUMBER)}</td><td>${esc(c.CARD_NAME)}</td>
-      <td>${esc(c.CARDS_TOTAL ?? '')}</td><td>${ctPill(c.SPORT, true)}</td><td>${c.SPORT === ct.target ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(c.CARD_TYPE_UUID)}" ${ct.running || isDemo() ? 'disabled' : ''} title="Change just this card type now">CHANGE</button>`}</td></tr>`).join('') || '<tr><td colspan="12" class="ct-sub">No card types match.</td></tr>'}</tbody></table>
+      <td>${esc(c.CARDS_TOTAL ?? '')}</td><td class="ct-sp">${ctPill(c.SPORT, true)}</td><td>${c.SPORT === ct.target ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(c.CARD_TYPE_UUID)}" ${ct.running || isDemo() ? 'disabled' : ''} title="Change just this card type now">CHANGE</button>`}</td></tr>`).join('') || '<tr><td colspan="12" class="ct-sub">No card types match.</td></tr>'}</tbody></table>
     ${all.length > 1000 ? `<div class="ct-sub" style="padding:8px">Showing 1,000 of ${all.length}. Search or filter to narrow.</div>` : `<div class="ct-sub" style="padding:8px">${all.length} of ${cards.length} card types</div>`}`;
 }
 function ctBind() {
   $('ctSel').onchange = (e) => { ct.target = e.target.value === '__custom' ? '' : e.target.value; ct.plan = null; ctRender(); if (!ct.target) $('ctCustom').focus(); };
   $('ctCustom').onchange = (e) => { ct.target = e.target.value.trim().toLowerCase().replace(/\s+/g, '_'); ct.plan = null; ctRender(); };
-  $('ctQ').oninput = (e) => { ct.q = e.target.value; ct.plan = null; const p = e.target.selectionStart; ctRender(); const n = $('ctQ'); n.focus(); n.setSelectionRange(p, p); };
+  $('ctQ').oninput = (e) => { clearTimeout(ct.qT); const v = e.target.value; ct.qT = setTimeout(() => { ct.q = v; ct.plan = null; ct.lastPick = null; const n0 = $('ctQ'), p0 = n0 ? n0.selectionStart : 0; ctRender(); const n = $('ctQ'); if (n) { n.focus(); n.setSelectionRange(p0, p0); } }, 250); };
   if ($('ctFLink')) $('ctFLink').onchange = (e) => { ct.fLink = e.target.value; ct.plan = null; ctRender(); };
   if ($('ctFSub')) $('ctFSub').onchange = (e) => { ct.fSub = e.target.value; ct.plan = null; ctRender(); };
   if ($('ctFSport')) $('ctFSport').onchange = (e) => { ct.fSport = e.target.value; ct.plan = null; ctRender(); };
   if ($('ctFClear')) $('ctFClear').onclick = () => { ct.fLink = ct.fSub = ct.fSport = ''; ct.plan = null; ctRender(); };
-  document.querySelectorAll('[data-ctpickone]').forEach((b) => (b.onchange = () => { b.checked ? ct.picked.add(b.dataset.ctpickone) : ct.picked.delete(b.dataset.ctpickone); ct.plan = null; ctRender(); }));
-  if ($('ctPickAll')) $('ctPickAll').onchange = (e) => { ctShown().forEach((c) => (e.target.checked ? ct.picked.add(c.CARD_TYPE_UUID) : ct.picked.delete(c.CARD_TYPE_UUID))); ct.plan = null; ctRender(); };
+  if ($('ctPickAll')) $('ctPickAll').onchange = (e) => { ctShown().forEach((c) => (e.target.checked ? ct.picked.add(c.CARD_TYPE_UUID) : ct.picked.delete(c.CARD_TYPE_UUID))); ct.lastPick = null; ctSyncPicks(); };
+  const tb = document.querySelector('#ctApp .ct-scroll:not(.errs) tbody');
+  if (tb) tb.addEventListener('click', (e) => {
+    const box = e.target.closest('input[data-ctpickone]'); if (!box) return;
+    const boxes = [...tb.querySelectorAll('input[data-ctpickone]')], idx = boxes.indexOf(box), on = box.checked;
+    if (e.shiftKey && ct.lastPick != null && ct.lastPick < boxes.length) {   // shift-click: set every box between the last click and this one
+      const [a, b] = ct.lastPick < idx ? [ct.lastPick, idx] : [idx, ct.lastPick];
+      for (let k = a; k <= b; k++) { boxes[k].checked = on; on ? ct.picked.add(boxes[k].dataset.ctpickone) : ct.picked.delete(boxes[k].dataset.ctpickone); }
+    } else { on ? ct.picked.add(box.dataset.ctpickone) : ct.picked.delete(box.dataset.ctpickone); }
+    ct.lastPick = idx;
+    ctSyncPicks(true);
+  });
   document.querySelectorAll('[data-ctpick]').forEach((b) => (b.onclick = () => {
     const n = b.dataset.ctpick === 'all' ? Infinity : +b.dataset.ctpick;
     let k = 0; for (const c of ctShown()) { if (k >= n) break; if (c.SPORT !== ct.target && !ct.picked.has(c.CARD_TYPE_UUID)) { ct.picked.add(c.CARD_TYPE_UUID); k++; } }
-    ct.plan = null; ctRender(); toast(`${k} selected`);
+    ct.lastPick = null; ctSyncPicks(); toast(`${k} selected`);
   }));
-  if ($('ctPickClear')) $('ctPickClear').onclick = () => { ct.picked = new Set(); ct.plan = null; ctRender(); };
+  if ($('ctPickClear')) $('ctPickClear').onclick = () => { ct.picked = new Set(); ct.lastPick = null; ctSyncPicks(); };
   document.querySelectorAll('[data-ctone]').forEach((b) => (b.onclick = () => ctOne(b.dataset.ctone)));
   $('ctDry').onclick = () => ctStart(true); $('ctRun').onclick = () => ctStart(false);
   document.querySelectorAll('[data-cttab]').forEach((b) => (b.onclick = () => { ct.tab = b.dataset.cttab; ctRender(); }));
   if ($('ctRetry')) $('ctRetry').onclick = ctRetry;
   if ($('ctReload')) $('ctReload').onclick = () => { ct.loaded = null; ctLoad(); };
   if ($('ctLog')) $('ctLog').onclick = ctDownload;
+}
+function ctSyncPicks(boxesDone) {
+  ct.plan = null;
+  const shown = ctShown(), filtered = shown.length !== ct.cards.length;
+  const nPick = ct.picked.size, nC = ct.cards.filter((c) => ct.picked.has(c.CARD_TYPE_UUID) && c.SPORT !== ct.target).length;
+  const todo = shown.filter((c) => c.SPORT !== ct.target && !ct.picked.has(c.CARD_TYPE_UUID)).length;
+  if ($('ctCountTxt')) $('ctCountTxt').innerHTML = `<b style="color:var(--neon)">${nPick}</b> selected → ${nC} will change${filtered ? ` · ${shown.length} of ${ct.cards.length} shown` : ''}`;
+  document.querySelectorAll('[data-ctpick]').forEach((b) => (b.disabled = !todo));
+  if ($('ctPickAllBtn')) $('ctPickAllBtn').textContent = `ALL SHOWN (${todo})`;
+  if ($('ctPickClear')) $('ctPickClear').disabled = !nPick;
+  if ($('ctRun')) $('ctRun').disabled = true;
+  if ($('ctPlan')) $('ctPlan').innerHTML = '';
+  if (!boxesDone) document.querySelectorAll('#ctApp input[data-ctpickone]').forEach((b) => (b.checked = ct.picked.has(b.dataset.ctpickone)));
+  if ($('ctPickAll')) $('ctPickAll').checked = shown.length > 0 && shown.every((c) => ct.picked.has(c.CARD_TYPE_UUID));
 }
 async function ctOne(id) {
   const c = ct.cards.find((x) => x.CARD_TYPE_UUID === id); if (!c || !ct.target) return;

@@ -126,3 +126,7 @@ The app reads each card type first (`GET /card_types/{id}`), copies those 15 fie
 Method: PATCH, and PUT if admin refuses PATCH (404/405). Set `CATEGORY_CARD_METHOD` to pin it once confirmed.
 
 v1.3.5 — choose which card types change: tick boxes per row (header box = all shown), SELECT NEXT 1 / 10 / 100 / 200 / ALL SHOWN (top-down from the filtered list, skipping ones already on the target sport), ✕ CLEAR SELECTION, and a CHANGE button on each row to change just that card type right away (with a confirm). DRY RUN / RUN IN ADMIN act on the selection only. Changed rows switch to the new sport on screen and leave the selection, so SELECT NEXT 100 again picks the next batch.
+
+v1.3.6 — Merge Category fills the page width with no left/right scrolling (fixed column widths; text and pills wrap; header row stays at the top while you scroll the page). Clicking a front image opens the FRONT / BACK pop-up (Esc closes). The "Admin call" line now describes the card type save only.
+
+v1.3.7 — Card Types: shift-click a second box to tick/untick every row in between; ticking boxes, SELECT NEXT and CLEAR no longer redraw the table (instant even with 600+ rows); search waits 0.25 s after you stop typing; card images glow green on hover.
