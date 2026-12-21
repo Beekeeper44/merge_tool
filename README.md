@@ -140,3 +140,5 @@ v1.3.9 — speed:
 - Faster 50328 SQL (finds the Riftbound card types first, then only their cards and tasks) — see the chat; same 612 rows.
 
 v1.4.0 — RUN IN ADMIN turns on as soon as card types are selected (shows the count); a dry run first is optional. Each card type is still read from admin before it's saved, and the confirm box shows how many will change.
+
+v1.4.1 — Card Types shows **Card type** (card_type task: ✓ approved / ✓ override = reviewer_override, else queued / done / rejected) and **Review** (review task: ✓ approved, else queued / rejected) as separate columns, with Card type and Review filters. Needs 50328 to return CARD_TYPE_TASK_STATUS, CARD_TYPE_APPROVED, REVIEW_TASK_STATUS, REVIEW_APPROVED (query in chat). Filter bar wraps on narrow screens; link pills shortened (CT + review / CT task).

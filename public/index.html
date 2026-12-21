@@ -701,19 +701,22 @@
   .ct-title { color: var(--neon); font-size: 18px; font-weight: 800; letter-spacing: 2px; margin: 16px 0 4px; }
   .ct-sub { color: var(--muted); font-size: 12px; }
   .ct-warn { color: #ffd166; font-size: 12px; margin-top: 8px; }
-  .ct-tabs { display: flex; gap: 6px; align-items: center; margin: 10px 0; }
+  .ct-tabs { display: flex; gap: 6px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  .ct-tabs select.ct-q { max-width: 190px; }
   .ct-tabs .tab.on { color: var(--neon); border-color: var(--neon); }
   .ct-scroll { border: 1px solid var(--line); overflow-x: clip; }
   .ct-scroll.errs { max-height: 200px; overflow-y: auto; }
   .ct-scroll table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
   .ct-scroll.errs table { table-layout: auto; }
-  .ct-scroll .ct-pill { white-space: normal; }
+  .ct-scroll .ct-pill { white-space: nowrap; font-size: 10px; padding: 1px 6px; }
+  .ct-scroll td.ct-sp { white-space: normal; }
   .ct-scroll td.ct-sp { line-height: 1.9; }
   .ct-scroll td img { max-width: 100%; }
   .ct-scroll td img { transition: box-shadow .12s, transform .12s, outline-color .12s; outline: 1px solid transparent; }
   .ct-scroll td img:hover { outline: 1px solid var(--neon); box-shadow: 0 0 10px var(--neon), 0 0 22px rgba(57,255,20,.45); transform: scale(1.06); }
   .ct-scroll th { position: sticky; top: 0; background: var(--panel); z-index: 2; white-space: nowrap; }
-  .ct-scroll td { overflow-wrap: anywhere; }
+  .ct-scroll td { overflow-wrap: anywhere; overflow: hidden; }
+  .ct-scroll th { overflow: hidden; text-overflow: ellipsis; }
   .ct-scroll td .btn.small { padding: 4px 8px; }
   .ct-scroll td, .ct-scroll th { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
   .ct-scroll td img { height: 40px; border-radius: 3px; cursor: zoom-in; display: block; }
@@ -3118,14 +3121,14 @@ const CT_DEMO = {
     { SET_CODE: 'TCG NVRFT 2024', SET_UUID: 'b29d5f2e-abfc-416d-911b-96f571ee9312', SET_NAME: '2024 Neverrift EN', YEAR: 2024, SPORT: 'other', SUBSETS: 1, CARD_TYPES: 1 },
   ],
   cards: [
-    { SET_CODE: 'RB CS 2026', SET_UUID: '7f791abd-94ac-4683-9550-6dc8671a15ca', SUBSET_NAME: 'Lunar Revel Bundle', CARD_TYPE_UUID: '9d4d03a1-451d-4c95-872c-69b18d3c06ac', SET_NUMBER: '195a', CARD_NAME: 'Blade Dancer', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/grades/card_type/demo?returnUrl=%2Fgrades%2Freview%2Fdemo&review=admin', LINK_TYPE: 'Card type + review', AC_NUMBER: 4396939, CARDS_TOTAL: 7 },
-    { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: '3d0da639-008a-4b2c-a09c-7aefd59bd677', SET_NUMBER: 'R01a', CARD_NAME: 'Fury Rune', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/grades/card_type/demo2', LINK_TYPE: 'Card type task', AC_NUMBER: 4344655, CARDS_TOTAL: 1 },
+    { SET_CODE: 'RB CS 2026', SET_UUID: '7f791abd-94ac-4683-9550-6dc8671a15ca', SUBSET_NAME: 'Lunar Revel Bundle', CARD_TYPE_UUID: '9d4d03a1-451d-4c95-872c-69b18d3c06ac', SET_NUMBER: '195a', CARD_NAME: 'Blade Dancer', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/grades/card_type/demo?returnUrl=%2Fgrades%2Freview%2Fdemo&review=admin', LINK_TYPE: 'Card type + review', AC_NUMBER: 4396939, CARDS_TOTAL: 7, CARD_TYPE_TASK_STATUS: 'reviewer_override', CARD_TYPE_APPROVED: true, REVIEW_TASK_STATUS: 'approved', REVIEW_APPROVED: true },
+    { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: '3d0da639-008a-4b2c-a09c-7aefd59bd677', SET_NUMBER: 'R01a', CARD_NAME: 'Fury Rune', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/grades/card_type/demo2', LINK_TYPE: 'Card type task', AC_NUMBER: 4344655, CARDS_TOTAL: 1, CARD_TYPE_TASK_STATUS: 'approved', CARD_TYPE_APPROVED: true, REVIEW_TASK_STATUS: 'queued', REVIEW_APPROVED: false },
     { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: '71b1c587-5fd1-4cd7-91b3-e931a7592444', SET_NUMBER: 'R04a', CARD_NAME: 'Body Rune', SPORT: 'other' },
     { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: 'f6038bfc-d46d-46bf-9e7f-7c4c49e98605', SET_NUMBER: '020a', CARD_NAME: 'Draven', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/orders/demo/cards/demo', LINK_TYPE: 'Order card', AC_NUMBER: 4407019, CARDS_TOTAL: 3 },
     { SET_CODE: 'RB EN 2025', SET_UUID: '13000876-d78e-454a-a787-3e4d82bd6476', SUBSET_NAME: 'Origins', CARD_TYPE_UUID: '2b1e9a6c-8f3d-4c71-9a55-0d6e1f2a3b4c', SET_NUMBER: '001', CARD_NAME: 'Jinx', SPORT: 'other' },
   ],
 };
-const ct = { tile: 'riftbound', tab: 'cards', sets: [], cards: [], sel: new Set(), target: '', incCards: true, q: '', picked: new Set(), fLink: '', fSub: '', fSport: '', plan: null, running: false, loaded: null, cfg: null, log: [] };
+const ct = { tile: 'riftbound', tab: 'cards', sets: [], cards: [], sel: new Set(), target: '', incCards: true, q: '', picked: new Set(), fLink: '', fSub: '', fSport: '', fCt: '', fRv: '', plan: null, running: false, loaded: null, cfg: null, log: [] };
 
 function ctMode(m, save) {
   document.body.dataset.modeSet = '1';
@@ -3151,7 +3154,7 @@ async function ctFetch(view, fresh) {
 }
 async function ctLoad(fresh) {
   const t = CT_TILES[ct.tile];
-  ct.plan = null; ct.q = ''; ct.picked = new Set(); ct.fLink = ct.fSub = ct.fSport = '';
+  ct.plan = null; ct.q = ''; ct.picked = new Set(); ct.fLink = ct.fSub = ct.fSport = ct.fCt = ct.fRv = '';
   if (!ct.target) ct.target = t.suggest;
   $('ctApp').innerHTML = `<div class="msg">Loading ${esc(t.name)} from Metabase…</div>`;
   try {
@@ -3230,7 +3233,17 @@ function ctRender() {
 }
 const ctAC = (n) => (n == null || n === '' ? '' : /^\d+$/.test(String(n)) ? '8AC' + String(n).padStart(9, '0') : String(n));
 const ctLinkType = (c) => c.LINK_TYPE || (c.CARD_TYPE_ADMIN_URL ? 'Card type link' : 'No link');
+const ctStat = (v) => (v == null || v === '' ? '' : String(v));
+const ctApproved = (flag, status, okSet) => flag === true || flag === 'true' || okSet.includes(ctStat(status));
+const ctCtLabel = (c) => ctStat(c.CARD_TYPE_TASK_STATUS) || '—';
+const ctRvLabel = (c) => ctStat(c.REVIEW_TASK_STATUS) || '—';
+function ctStatusPill(label, ok) {
+  if (label === '—') return '<span class="ct-sub">—</span>';
+  return `<span class="ct-pill ${ok ? 'ok' : label === 'no task' ? '' : 'err'}">${ok ? '✓ ' : ''}${esc(label === 'reviewer_override' ? 'override' : label.replace(/_/g, ' '))}</span>`;
+}
 function ctCardFilter(c) {
+  if (ct.fCt && ctCtLabel(c) !== ct.fCt) return false;
+  if (ct.fRv && ctRvLabel(c) !== ct.fRv) return false;
   if (ct.fLink && ctLinkType(c) !== ct.fLink) return false;
   if (ct.fSub && String(c.SUBSET_NAME || '').trim() !== ct.fSub) return false;
   if (ct.fSport && (c.SPORT || '—') !== ct.fSport) return false;
@@ -3242,21 +3255,23 @@ function ctFilterBar(cards) {
   return sel('ctFLink', 'Link', ct.fLink, uniq(ctLinkType))
     + sel('ctFSub', 'Insert', ct.fSub, uniq((c) => String(c.SUBSET_NAME || '').trim()))
     + sel('ctFSport', 'Sport', ct.fSport, uniq((c) => c.SPORT || '—'))
-    + (ct.fLink || ct.fSub || ct.fSport ? `<button class="btn ghost small" type="button" id="ctFClear">✕ CLEAR</button>` : '');
+    + sel('ctFCt', 'Card type', ct.fCt, uniq(ctCtLabel))
+    + sel('ctFRv', 'Review', ct.fRv, uniq(ctRvLabel))
+    + (ct.fLink || ct.fSub || ct.fSport || ct.fCt || ct.fRv ? `<button class="btn ghost small" type="button" id="ctFClear">✕ CLEAR</button>` : '');
 }
 function ctCardsTable(cards) {
   const all = cards.filter(ctCardFilter), rows = all.slice(0, 1000);
   const hasLinks = cards.some((c) => c.CARD_TYPE_ADMIN_URL);
-  const lt = (c) => { const t = ctLinkType(c); return `<span class="ct-pill ${t === 'No link' ? 'err' : t === 'Order card' ? '' : 'new'}">${esc(t)}</span>`; };
+  const lt = (c) => { const t = ctLinkType(c); const short = { 'Card type + review': 'CT + review', 'Card type task': 'CT task' }[t] || t; return `<span class="ct-pill ${t === 'No link' ? 'err' : t === 'Order card' ? '' : 'new'}" title="${esc(t)}">${esc(short)}</span>`; };
   return `${hasLinks ? '' : `<div class="ct-warn" style="padding:8px">Question 50328 has no CARD_TYPE_ADMIN_URL column yet. Paste the links version of the query into 50328 to get admin links here.</div>`}
-    <table><colgroup><col style="width:34px"><col style="width:78px"><col style="width:13%"><col style="width:110px"><col style="width:52px"><col style="width:9%"><col><col style="width:58px"><col><col style="width:52px"><col style="width:15%"><col style="width:86px"></colgroup><thead><tr><th><input type="checkbox" id="ctPickAll" title="Select all shown" ${all.length && all.every((c) => ct.picked.has(c.CARD_TYPE_UUID)) ? 'checked' : ''}></th><th>Admin</th><th>Link</th><th>8AC</th><th>Front</th><th>Set ID</th><th>Insert</th><th>#</th><th>Card</th><th>Cards</th><th>Sport</th><th></th></tr></thead><tbody>
+    <table><colgroup><col style="width:30px"><col style="width:64px"><col style="width:9%"><col style="width:96px"><col style="width:46px"><col style="width:7%"><col><col style="width:46px"><col><col style="width:42px"><col style="width:12%"><col style="width:8%"><col style="width:8%"><col style="width:76px"></colgroup><thead><tr><th><input type="checkbox" id="ctPickAll" title="Select all shown" ${all.length && all.every((c) => ct.picked.has(c.CARD_TYPE_UUID)) ? 'checked' : ''}></th><th>Admin</th><th>Link</th><th>8AC</th><th>Front</th><th>Set ID</th><th>Insert</th><th>#</th><th>Card</th><th title="Cards">#C</th><th>Sport</th><th>Card type</th><th>Review</th><th></th></tr></thead><tbody>
     ${rows.map((c) => `<tr>
       <td><input type="checkbox" data-ctpickone="${esc(c.CARD_TYPE_UUID)}" ${ct.picked.has(c.CARD_TYPE_UUID) ? 'checked' : ''}></td>
       <td>${c.CARD_TYPE_ADMIN_URL ? `<a href="${esc(c.CARD_TYPE_ADMIN_URL)}" target="_blank" rel="noopener" style="color:var(--neon);white-space:nowrap">Click Me</a>` : '<span class="ct-sub">—</span>'}</td>
       <td>${lt(c)}</td><td style="white-space:nowrap">${esc(ctAC(c.AC_NUMBER))}</td>
       <td>${ctImg(c.FRONT_PICTURE_URL, c.BACK_PICTURE_URL, `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}`)}</td>
       <td>${esc(c.SET_CODE)}</td><td>${esc(String(c.SUBSET_NAME || '').trim())}</td><td>${esc(c.SET_NUMBER)}</td><td>${esc(c.CARD_NAME)}</td>
-      <td>${esc(c.CARDS_TOTAL ?? '')}</td><td class="ct-sp">${ctPill(c.SPORT, true)}</td><td>${c.SPORT === ct.target ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(c.CARD_TYPE_UUID)}" ${ct.running || isDemo() ? 'disabled' : ''} title="Change just this card type now">CHANGE</button>`}</td></tr>`).join('') || '<tr><td colspan="12" class="ct-sub">No card types match.</td></tr>'}</tbody></table>
+      <td>${esc(c.CARDS_TOTAL ?? '')}</td><td class="ct-sp">${ctPill(c.SPORT, true)}</td><td>${ctStatusPill(ctCtLabel(c), ctApproved(c.CARD_TYPE_APPROVED, c.CARD_TYPE_TASK_STATUS, ['approved', 'reviewer_override']))}</td><td>${ctStatusPill(ctRvLabel(c), ctApproved(c.REVIEW_APPROVED, c.REVIEW_TASK_STATUS, ['approved']))}</td><td>${c.SPORT === ct.target ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(c.CARD_TYPE_UUID)}" ${ct.running || isDemo() ? 'disabled' : ''} title="Change just this card type now">CHANGE</button>`}</td></tr>`).join('') || '<tr><td colspan="14" class="ct-sub">No card types match.</td></tr>'}</tbody></table>
     ${all.length > 1000 ? `<div class="ct-sub" style="padding:8px">Showing 1,000 of ${all.length}. Search or filter to narrow.</div>` : `<div class="ct-sub" style="padding:8px">${all.length} of ${cards.length} card types</div>`}`;
 }
 function ctBind() {
@@ -3266,7 +3281,9 @@ function ctBind() {
   if ($('ctFLink')) $('ctFLink').onchange = (e) => { ct.fLink = e.target.value; ct.plan = null; ctRender(); };
   if ($('ctFSub')) $('ctFSub').onchange = (e) => { ct.fSub = e.target.value; ct.plan = null; ctRender(); };
   if ($('ctFSport')) $('ctFSport').onchange = (e) => { ct.fSport = e.target.value; ct.plan = null; ctRender(); };
-  if ($('ctFClear')) $('ctFClear').onclick = () => { ct.fLink = ct.fSub = ct.fSport = ''; ct.plan = null; ctRender(); };
+  if ($('ctFCt')) $('ctFCt').onchange = (e) => { ct.fCt = e.target.value; ct.plan = null; ctRender(); };
+  if ($('ctFRv')) $('ctFRv').onchange = (e) => { ct.fRv = e.target.value; ct.plan = null; ctRender(); };
+  if ($('ctFClear')) $('ctFClear').onclick = () => { ct.fLink = ct.fSub = ct.fSport = ct.fCt = ct.fRv = ''; ct.plan = null; ctRender(); };
   if ($('ctPickAll')) $('ctPickAll').onchange = (e) => { ctShown().forEach((c) => (e.target.checked ? ct.picked.add(c.CARD_TYPE_UUID) : ct.picked.delete(c.CARD_TYPE_UUID))); ct.lastPick = null; ctSyncPicks(); };
   const tb = document.querySelector('#ctApp .ct-scroll:not(.errs) tbody');
   if (tb) tb.addEventListener('click', (e) => {
