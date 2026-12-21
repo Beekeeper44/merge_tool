@@ -3206,6 +3206,7 @@ function ctRender() {
       ${custom && ct.target ? `<div class="ct-warn">"${esc(ct.target)}" isn't one of admin's current sports. If admin rejects it (HTTP 400), engineering has to add it to the sport list first.</div>` : ''}
       ${isDemo() ? `<div class="ct-warn">Demo data: nothing is sent to admin.</div>` : !admin ? `<div class="ct-warn">Only admins can run changes in admin. Members can dry run.</div>` : ct.cfg && !ct.cfg.auth ? `<div class="ct-warn">Admin is not connected (link SUPERTOKENS_CONNECTION_URI / SUPERTOKENS_API_KEY, same as merges).</div>` : ''}
       ${cfgTxt ? `<div class="ct-req">Admin call: ${esc(cfgTxt)}</div>` : ''}
+      ${isDemo() ? '' : `<div class="ct-row" style="margin-top:8px"><button class="btn ghost small" type="button" id="ctDiag">CHECK ADMIN CONNECTION</button><span class="ct-req" id="ctDiagOut" style="margin:0">${esc(ct.diag || '')}</span></div>`}
       <div id="ctPlan">${ctPlanHTML()}</div>
     </div>
     <div class="ct-tabs">
@@ -3273,6 +3274,15 @@ function ctBind() {
   }));
   if ($('ctPickClear')) $('ctPickClear').onclick = () => { ct.picked = new Set(); ct.lastPick = null; ctSyncPicks(); };
   document.querySelectorAll('[data-ctone]').forEach((b) => (b.onclick = () => ctOne(b.dataset.ctone)));
+  if ($('ctDiag')) $('ctDiag').onclick = async () => {
+    $('ctDiagOut').textContent = 'Checking…';
+    try {
+      const d = await fetch('/api/admin-category?diag=1').then((r) => r.json());
+      const tn = (d.checks || []).find((c) => c.tenants);
+      ct.diag = d.error ? d.error : `SuperTokens ${d.host} · tenant ${d.tenant}${tn ? ' (core has: ' + tn.tenants.join(', ') + ')' : ''} · sign-in: ${d.session}`;
+    } catch (e) { ct.diag = String(e.message || e); }
+    $('ctDiagOut').textContent = ct.diag;
+  };
   $('ctDry').onclick = () => ctStart(true); $('ctRun').onclick = () => ctStart(false);
   document.querySelectorAll('[data-cttab]').forEach((b) => (b.onclick = () => { ct.tab = b.dataset.cttab; ctRender(); }));
   if ($('ctRetry')) $('ctRetry').onclick = ctRetry;

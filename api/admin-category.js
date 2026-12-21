@@ -16,7 +16,7 @@
 const A = require('./_auth');
 const db = require('./db');
 const { adminAuth } = require('./admin-merge');
-const { stReady, stToken, envv, API } = adminAuth;
+const { stReady, stToken, envv, API, stDiag } = adminAuth;
 
 const TILES = {
   riftbound: { sets: () => envv('CATEGORY_RIFTBOUND_SETS_ID', '50326'), cards: () => envv('CATEGORY_RIFTBOUND_CARDS_ID', '50328') },
@@ -69,6 +69,9 @@ module.exports = async (req, res) => {
   const me = await A.requireUser(req, res); if (!me) return;
 
   if (req.method === 'GET') {
+    if (req.query.diag) {   // admin connection check: SuperTokens reachability, tenants, and a test sign-in
+      try { return res.status(200).json(await stDiag()); } catch (e) { return res.status(200).json({ error: String(e.message || e) }); }
+    }
     if (req.query.config) {
       const m = authMode();
       return res.status(200).json({ auth: m.have, via: m.useST ? 'supertokens' : m.token ? 'token' : m.cookie ? 'cookie' : 'none', set: call('set'), card: call('card_type') });

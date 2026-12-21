@@ -61,20 +61,54 @@ async function sessionClaims(uri, headers) {
   }
   return out;
 }
+// SuperTokens only routes tenant paths (/arena-admin/recipe/session) for CDI 3.0+; an older cdi-version header
+// gets 404. Try the configured version first, then newer ones, and remember the one that works.
+let stCdi = null;
+const cdiList = () => [...new Set([stCdi, envv('SUPERTOKENS_CDI_VERSION'), '3.0', '4.0', '5.0', '2.21'].filter(Boolean))];
 async function stNew() {
   const uri = envv('SUPERTOKENS_CONNECTION_URI').replace(/\/$/, '');
-  const core = { 'api-key': envv('SUPERTOKENS_API_KEY'), 'cdi-version': envv('SUPERTOKENS_CDI_VERSION', '2.21') };
-  const claims = await sessionClaims(uri, { ...core, rid: 'userroles' });
-  const r = await fetch(`${uri}${TENANT() === 'public' ? '' : '/' + TENANT()}/recipe/session`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...core, rid: 'session' },
-    body: JSON.stringify({ userId: SESSION_USER(), userDataInJWT: claims, userDataInDatabase: {}, enableAntiCsrf: false, useDynamicSigningKey: true }),
-  });
-  const j = await r.json().catch(() => ({}));
-  const t = j && j.accessToken && j.accessToken.token;
-  if (!r.ok || !t) throw new Error(`Admin sign-in failed (SuperTokens HTTP ${r.status})`);
-  stCache = { token: t, exp: Number(j.accessToken.expiry) || Date.now() + 30 * 60 * 1000 };
-  return t;
+  const path = `${TENANT() === 'public' ? '' : '/' + TENANT()}/recipe/session`;
+  const tried = [];
+  let lastStatus = 0, lastBody = '';
+  for (const cdi of cdiList()) {
+    const core = { 'api-key': envv('SUPERTOKENS_API_KEY'), 'cdi-version': cdi };
+    const claims = await sessionClaims(uri, { ...core, rid: 'userroles' });
+    const r = await fetch(`${uri}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...core, rid: 'session' },
+      body: JSON.stringify({ userId: SESSION_USER(), userDataInJWT: claims, userDataInDatabase: {}, enableAntiCsrf: false, useDynamicSigningKey: true }),
+    });
+    const txt = await r.text(); let j = {}; try { j = JSON.parse(txt); } catch {}
+    const t = j && j.accessToken && j.accessToken.token;
+    tried.push(`cdi ${cdi} → ${r.status}`);
+    if (r.ok && t) {
+      stCdi = cdi;
+      stCache = { token: t, exp: Number(j.accessToken.expiry) || Date.now() + 30 * 60 * 1000 };
+      return t;
+    }
+    lastStatus = r.status; lastBody = txt.replace(/\s+/g, ' ').slice(0, 120);
+    if (r.status !== 404 && r.status !== 400) break;   // only a version/route problem is worth another try
+  }
+  let host = ''; try { host = new URL(uri).host; } catch { host = 'bad SUPERTOKENS_CONNECTION_URI'; }
+  throw new Error(`Admin sign-in failed (SuperTokens HTTP ${lastStatus} at ${host}${path}; ${tried.join(', ')}${lastBody ? '; ' + lastBody : ''})`);
+}
+// Read-only connection check for the Category page (no secrets returned)
+async function stDiag() {
+  const uri = envv('SUPERTOKENS_CONNECTION_URI').replace(/\/$/, '');
+  const out = { ready: stReady(), tenant: TENANT(), user: SESSION_USER(), host: '', checks: [] };
+  try { out.host = new URL(uri).host + new URL(uri).pathname.replace(/\/$/, ''); } catch { out.host = 'invalid URI'; return out; }
+  for (const cdi of cdiList()) {
+    const h = { 'api-key': envv('SUPERTOKENS_API_KEY'), 'cdi-version': cdi };
+    for (const pth of ['/hello', '/recipe/multitenancy/tenant/list/v2', '/recipe/multitenancy/tenant/list']) {
+      try {
+        const r = await fetch(uri + pth, { headers: h }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
+        const tenants = j && Array.isArray(j.tenants) ? j.tenants.map((x) => x.tenantId || x.id).filter(Boolean) : undefined;
+        out.checks.push({ cdi, path: pth, status: r.status, ...(tenants ? { tenants } : {}), ...(r.ok ? {} : { body: t.replace(/\s+/g, ' ').slice(0, 80) }) });
+      } catch (e) { out.checks.push({ cdi, path: pth, error: String(e.message || e) }); }
+    }
+  }
+  try { await stNew(); out.session = `ok (cdi ${stCdi})`; } catch (e) { out.session = String(e.message || e); }
+  return out;
 }
 const ORDER = { sets: 0, inserts: 1, players: 2, parallels: 3 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -247,4 +281,4 @@ module.exports = async (req, res) => {
 };
 
 // shared with api/admin-category.js (same admin sign-in + session cache)
-module.exports.adminAuth = { stReady, stToken, envv, API };
+module.exports.adminAuth = { stReady, stToken, envv, API, stDiag };

@@ -130,3 +130,5 @@ v1.3.5 — choose which card types change: tick boxes per row (header box = all 
 v1.3.6 — Merge Category fills the page width with no left/right scrolling (fixed column widths; text and pills wrap; header row stays at the top while you scroll the page). Clicking a front image opens the FRONT / BACK pop-up (Esc closes). The "Admin call" line now describes the card type save only.
 
 v1.3.7 — Card Types: shift-click a second box to tick/untick every row in between; ticking boxes, SELECT NEXT and CLEAR no longer redraw the table (instant even with 600+ rows); search waits 0.25 s after you stop typing; card images glow green on hover.
+
+v1.3.8 — admin sign-in fix: SuperTokens answered 404 because tenant paths (`/arena-admin/recipe/session`) need CDI 3.0+, and the app sent `cdi-version: 2.21`. Sign-in now tries the configured `SUPERTOKENS_CDI_VERSION`, then 3.0 / 4.0 / 5.0, and keeps the one that works (applies to merges too). If it still fails, the error names the host, path and each version tried. Merge Category has a CHECK ADMIN CONNECTION button (`/api/admin-category?diag=1`): SuperTokens host, tenants the core knows, and a test sign-in — no keys shown.
