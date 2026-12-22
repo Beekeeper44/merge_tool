@@ -152,3 +152,28 @@ v1.5.2 — Table view has a Grades column like TAG-BOT: overall in a box with th
 v1.5.3 — Grader filter (Arena Club, PSA, BGS, SGC, CGC… or Not graded) next to Link / Insert / Sport / Card type / Review; works in card and table views and with SELECT NEXT.
 
 v1.6.0 — Merge Category lists **cards**, one row/tile per card (each with its own grades, slab photos, AC, order, card type + review task status and admin link), instead of one per card type. Selecting cards still changes their **card type's** sport: the app runs each card type once, even when several selected cards share it, and every card on that card type flips to the new sport on screen. Counts read "N cards selected → M card types will change". Needs 50328 = the one-row-per-card query in chat (1,729 cards / 543 card types on Dec 22).
+
+v1.6.1 — ↻ REFRESH shows it working: the button spins and reads REFRESHING…, the cards dim until new rows arrive, then a toast says how many cards loaded and whether they came fresh from Metabase (and how long it took). With Demo Data on, the toast says it reloaded demo data and to turn Demo Data off for live Metabase. Errors show in a toast with the old rows kept.
+
+v1.6.2 — The **i** on each card (ⓘ in the table) opens a TAG-BOT style details pop-up: front and back photos on white, and Grade, Estimated value, Tag, Status, Sport, Order (with Click Me to the card on its order), Card type task, Review task, Subgrades, Overall, Card number, Set ID, AC number (copy), cards on this card type, Card ID and Card type ID. Bottom bar: Click Me (card type page), ‹ Prev / Next › with N of M through the current filtered list, Slab/Card photo, Dark background, Select, CHANGE → sport, Close. Keys: ← → move, S select, B zoom, M slab/card photo, D dark, Esc close.
+
+v1.6.3 — Review page link (admin /grades/review/{review task}?returnUrl=/orders/{order}/cards/{card}) on each card, in the details pop-up (row + button). Automatic review approval waits on the admin save call from that page.
+
+v1.7.0 — review-page steps, from DevTools on Blade Dancer (Dec 22):
+1. **Publish to card** = review page "Publish New Data": `PATCH https://admin-api.arenaclub.com/cards/generate_slab_images` with the full card record (sport set). The app reads the card first (`GET /cards/{id}`), sets `sport` to the card type's sport, sends it back, then reads the card again to confirm.
+2. **Approve review** = review page "Approve": `POST https://admin-api.arenaclub.com/grades/review` creating an approved `kind:"review"` grade on the card's review task, carrying the card's data. URL and payload are rebuilt from the captured response; confirm against the request Payload tab. Needs Vercel env `CATEGORY_REVIEW_GRADER_ID` (bb79c574-…), `CATEGORY_REVIEW_USER_ID` (2290bf05-…), `CATEGORY_REVIEW_NAME` (Alan Bailey) — approvals are credited to that grader.
+RUN IN ADMIN now does, for the selected cards: change each card type once → publish each card → approve each review (tick boxes "publish to card" / "approve review"). A card is skipped if its card type failed. CHANGE on one card / in the i pop-up runs the same steps for that card only. Cards show "card: other" when the card itself hasn't been published yet. 50328 now also returns CARD_SPORT and NEEDS_PUBLISH.
+
+v1.8.0 — five steps, TAG-BOT style ("STEPS 1 … 5 · runs in this order", each with a tick box except 2):
+1. **Set sport** — `PATCH /sets/{set id}` with admin's set edit form (brand, endYear, isVerified, labelName, name, note, searchBrand, setId, sport, url, year), read first with `GET /sets/{id}`. Confirmed from DevTools Dec 22 (RB EN 2026).
+2. **Card type sport** — `PATCH /card_types/{id}` with the card type edit form (Dec 21).
+3. **Approve card type** — `POST /grades/card_type` (kind review, approved, verified flags on, cardSetId from the card type), from the Dec 21 Blade Dancer payload. Off by default.
+4. **Publish (slab images)** — `PATCH /cards/generate_slab_images` with the card record (Dec 22).
+5. **Approve review** — `POST /grades/review` (Dec 22 response). Off by default.
+A card type whose set failed is skipped; card steps are skipped when their card type failed. 50328 also returns SET_SPORT.
+
+v1.8.1 — step 5 confirmed: POST https://admin-api.arenaclub.com/grades/review (DevTools Dec 22). Payload trimmed to admin's fields: status, name, startedAt, finishedAt, duration, graderId, userId, side, cardId, picture ids/urls, overall + subgrades + gradingReport, gradingTaskId, kind:review, plus the card's data (sport etc.).
+
+v1.8.2 — card reads confirmed: GET https://admin-api.arenaclub.com/admin/v1/cards/{id} (DevTools Dec 22). Publish and Approve review now read the card there. Any admin GET that returns 404 retries once with/without the /admin/v1 prefix (covers card type and set reads too).
+
+v1.8.3 — Step 4 now matches admin for Arena Club slabs: PATCH https://admin-api.arenaclub.com/cards/generate_label_images (card record, label/slab image fields blanked) → response label URLs + labelVersion merged into the record → PATCH /cards/generate_slab_images. PSA/other graders skip the label call. Cards already on the sport but missing slab images are no longer skipped. CATEGORY_LABELS=0 turns labels off; CATEGORY_LABEL_URL overrides the address.
