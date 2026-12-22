@@ -100,3 +100,53 @@ When `DATABASE_URL` is set, everyone signs in with email + password (Neon `users
 ## Admin login troubleshooting (same fixes as ev-bot)
 - **403 "invalid claim … arena-admin-tenant":** admin only accepts sessions in its own tenant, `arena-admin`. Merge creates sessions there by default. If `ADMIN_SESSION_TENANT_ID` is set to anything else (e.g. `public`), change it to `arena-admin` or delete it, then redeploy.
 - **403 with st-mfa / st-role:** keep `ADMIN_SESSION_MFA_DONE=true`; roles + permissions are added to the session automatically.
+
+## Merge Category (change a set's sport)
+The header toggle switches between **MERGE DATA** (duplicate merges, unchanged) and **MERGE CATEGORY**. The app remembers which one you used last, and `?mode=category` opens straight to Category.
+MERGE CATEGORY has a **RIFTBOUND** tile, fed by Metabase **50326** (Category Change: sets) and **50328** (Category Change - Cards):
+1. Pick the sport. `riftbound` is filled in as a custom value; any of admin's sports can be picked instead.
+2. Tick which sets to include, and whether their card types change too.
+3. **DRY RUN** lists every set and card type that will change. The first item of each kind is also read from admin with a GET, so a wrong path or login problem shows up before anything is written.
+4. **RUN IN ADMIN** (admins only, live data only) writes sets first, then card types, 25 per call. If a set fails, its card types are not touched. RETRY FAILED, DOWNLOAD LOG and ↻ RELOAD FROM METABASE appear afterward.
+Every write is logged to Neon `admin_runs` (type `category_set` / `category_card_type`, from_id = record, into_id = new sport, run_by).
+
+Admin sign-in is the same as merges (SuperTokens). The write call defaults are a guess until checked against admin:
+`PATCH {ADMIN_API_BASE}/sets/{id}` and `PATCH {ADMIN_API_BASE}/card-types/{id}`, body `{"sport":"{sport}"}`.
+If admin uses something else, open DevTools → Network, save a set's sport in admin, copy the request, and set
+`CATEGORY_SET_URL` / `CATEGORY_SET_METHOD` / `CATEGORY_SET_BODY` (and `CATEGORY_CARD_*` for card types). Placeholders: `{id}` and `{sport}`.
+`riftbound` is not in admin's sport list yet, so admin may reject it with a 400 until engineering adds it.
+New tile: add it to `TILES` in `api/admin-category.js` and `CT_TILES` (plus a tile button in `#ctTiles`) in `public/index.html`, with a sets question and a cards question that return the same columns as 50326 / 50328.
+Card Types tab: question 50328 now returns `CARD_TYPE_ADMIN_URL`, `LINK_TYPE`, `CARDS_TOTAL`, `AC_NUMBER` (plus task, card and order IDs). The tab shows an Admin "Open ↗" link, the link type, the 8AC number (searchable as 8AC…), and Link / Insert / Sport filters. 50328 only returns card types that have a link, so the 32 card types never used on a card aren't in the tab and won't be changed by a run.
+v1.3.3: Merge Category is card types only — the Sets tab and set writes are removed (sets are changed in admin directly). A run changes the card types currently shown (Link / Insert / Sport filters + search), skipping any already on the target sport. Admin column link text is "Click Me".
+
+v1.3.4 — card type write confirmed from admin's own Save (DevTools, Dec 21, card type e7b027d4… Ocean Drake: other → riftbound → other):
+`{PATCH|PUT} https://admin-api.arenaclub.com/card_types/{id}` with admin's full edit form —
+`cardSetId, edition, isFullArt, isVerified, labelPlayerName, language, note, playerName, rarity, relic, rookie, setNumber, sport, team, total`.
+The app reads each card type first (`GET /card_types/{id}`), copies those 15 fields unchanged, sets `sport`, and saves. The response's `sport` is checked; a row only counts as done if it comes back with the new sport. If the read fails, nothing is written for that card type.
+Method: PATCH, and PUT if admin refuses PATCH (404/405). Set `CATEGORY_CARD_METHOD` to pin it once confirmed.
+
+v1.3.5 — choose which card types change: tick boxes per row (header box = all shown), SELECT NEXT 1 / 10 / 100 / 200 / ALL SHOWN (top-down from the filtered list, skipping ones already on the target sport), ✕ CLEAR SELECTION, and a CHANGE button on each row to change just that card type right away (with a confirm). DRY RUN / RUN IN ADMIN act on the selection only. Changed rows switch to the new sport on screen and leave the selection, so SELECT NEXT 100 again picks the next batch.
+
+v1.3.6 — Merge Category fills the page width with no left/right scrolling (fixed column widths; text and pills wrap; header row stays at the top while you scroll the page). Clicking a front image opens the FRONT / BACK pop-up (Esc closes). The "Admin call" line now describes the card type save only.
+
+v1.3.7 — Card Types: shift-click a second box to tick/untick every row in between; ticking boxes, SELECT NEXT and CLEAR no longer redraw the table (instant even with 600+ rows); search waits 0.25 s after you stop typing; card images glow green on hover.
+
+v1.3.8 — admin sign-in fix: SuperTokens answered 404 because tenant paths (`/arena-admin/recipe/session`) need CDI 3.0+, and the app sent `cdi-version: 2.21`. Sign-in now tries the configured `SUPERTOKENS_CDI_VERSION`, then 3.0 / 4.0 / 5.0, and keeps the one that works (applies to merges too). If it still fails, the error names the host, path and each version tried. Merge Category has a CHECK ADMIN CONNECTION button (`/api/admin-category?diag=1`): SuperTokens host, tenants the core knows, and a test sign-in — no keys shown.
+
+v1.3.9 — speed:
+- Only the tab that's toggled on loads. Opening in MERGE CATEGORY skips the four Merge Data duplicate searches; they load the first time you switch to MERGE DATA.
+- Category rows (Metabase 50328) are cached for 5 minutes (server memory + Neon `kv`), so reopening the tab is instant. `CATEGORY_CACHE_SECONDS` changes the time. A live run in admin clears the cache.
+- ↻ REFRESH next to RIFTBOUND re-runs 50328 now; the line beside it shows when the rows were loaded, whether they came from the cache, and how long it took.
+- Faster 50328 SQL (finds the Riftbound card types first, then only their cards and tasks) — see the chat; same 612 rows.
+
+v1.4.0 — RUN IN ADMIN turns on as soon as card types are selected (shows the count); a dry run first is optional. Each card type is still read from admin before it's saved, and the confirm box shows how many will change.
+
+v1.4.1 — Card Types shows **Card type** (card_type task: ✓ approved / ✓ override = reviewer_override, else queued / done / rejected) and **Review** (review task: ✓ approved, else queued / rejected) as separate columns, with Card type and Review filters. Needs 50328 to return CARD_TYPE_TASK_STATUS, CARD_TYPE_APPROVED, REVIEW_TASK_STATUS, REVIEW_APPROVED (query in chat). Filter bar wraps on narrow screens; link pills shortened (CT + review / CT task).
+
+v1.5.0 — Card Types opens as a card grid (▦ CARDS / ☰ TABLE toggle, remembered): grading company + overall header, "i" admin link, select box, slab front image (click → front/back), name, set · insert · #, card status + sport, Card type / Review approval, Centering / Corners / Edges / Surface / Overall (+ Auto if any), AC and order number with copy, estimated value, tag, Click Me and CHANGE. Shows 120 cards at a time (SHOW MORE / SHOW ALL). Needs 50328 to return the grade columns: GRADING_COMPANY, OVERALL, CENTERING, CORNERS, EDGES, SURFACE, SIGNATURE, CARD_STATUS, ORDER_NUMBER, ESTIMATED_VALUE, TAG, FRONT/BACK_SLAB_PICTURE_URL (query in chat).
+
+v1.5.1 — Table view also uses the slab photos (FRONT/BACK_SLAB_PICTURE_URL) when the card has them; click opens slab front + back. Catalog images only when there's no slab.
+
+v1.5.2 — Table view has a Grades column like TAG-BOT: overall in a box with the grading company (AC / PSA …), then Centering, Corners, Edges, Surface (and Auto when present). Card view already shows the full Centering / Corners / Edges / Surface / Overall boxes.
+
+v1.5.3 — Grader filter (Arena Club, PSA, BGS, SGC, CGC… or Not graded) next to Link / Insert / Sport / Card type / Review; works in card and table views and with SELECT NEXT.
