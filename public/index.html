@@ -782,6 +782,16 @@
   .ct-layout button { background: transparent; border: 0; color: var(--muted); font: inherit; font-size: 11px; font-weight: 800; padding: 6px 12px; cursor: pointer; }
   .ct-layout button.on { background: var(--neon); color: #000; }
   .ct-req { color: var(--muted); font-size: 11px; margin-top: 6px; overflow-wrap: anywhere; }
+.ct-rows { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+  .ct-rows > div { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; white-space: nowrap; min-height: 22px; overflow: hidden; }
+  .ct-rows label { width: 66px; flex: none; font-size: 11px; color: #9fb8a3; text-transform: none; }
+  .ct-rows .ct-pill { padding: 1px 7px; font-size: 10.5px; }
+.ct-done { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 4px; background: #39FF14; color: #041004; font-weight: 800; font-size: 11px; letter-spacing: .06em; box-shadow: 0 0 10px rgba(57,255,20,.55); white-space: nowrap; }
+  tr.ct-tr-done td { background: rgba(57,255,20,.06); }
+  tr.ct-tr-done td:first-child { box-shadow: inset 3px 0 0 #39FF14; }
+  .ct-card.done { box-shadow: 0 0 0 1px #39FF14, 0 0 18px rgba(57,255,20,.35); }
+  .ct-rows .ct-pill + span { flex: none; }
+.ct-check { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #39FF14; color: #041004; font-weight: 900; font-size: 16px; box-shadow: 0 0 10px rgba(57,255,20,.6); }
 </style>
 </head>
 <body>
@@ -3184,7 +3194,7 @@ const CT_DEMO = {
     { CARD_ID: 'demo-card-5', SET_CODE: 'RB EN 2025', SET_UUID: '13000876-d78e-454a-a787-3e4d82bd6476', SUBSET_NAME: 'Origins', CARD_TYPE_UUID: '2b1e9a6c-8f3d-4c71-9a55-0d6e1f2a3b4c', SET_NUMBER: '001', CARD_NAME: 'Jinx', SPORT: 'other' },
   ],
 };
-const ct = { tile: 'riftbound', tab: 'cards', sets: [], cards: [], sel: new Set(), target: '', incCards: true, q: '', picked: new Set(), fLink: '', fSub: '', fSport: '', fCt: '', fRv: '', fGc: '', optSet: read('merge:ctset') !== '0', optCtAppr: read('merge:ctctappr') === '1', optPublish: read('merge:ctpub') !== '0', optApprove: read('merge:ctappr') === '1', layout: (read('merge:ctlayout') || 'grid'), gridMax: 120, plan: null, running: false, loaded: null, cfg: null, log: [] };
+const ct = { tile: 'riftbound', tab: 'cards', sets: [], cards: [], sel: new Set(), target: '', incCards: true, q: '', picked: new Set(), fLink: '', fSub: '', fSport: '', fCt: '', fRv: '', fGc: '', fDone: '', optSet: read('merge:ctset') !== '0', optCtAppr: read('merge:ctctappr') === '1', optPublish: read('merge:ctpub') !== '0', optApprove: read('merge:ctappr') === '1', layout: (read('merge:ctlayout') || 'grid'), gridMax: 120, plan: null, running: false, loaded: null, cfg: null, log: [] };
 
 function ctMode(m, save) {
   document.body.dataset.modeSet = '1';
@@ -3210,7 +3220,7 @@ async function ctFetch(view, fresh) {
 }
 async function ctLoad(fresh) {
   const t = CT_TILES[ct.tile];
-  ct.plan = null; ct.q = ''; ct.picked = new Set(); ct.fLink = ct.fSub = ct.fSport = ct.fCt = ct.fRv = ct.fGc = ''; ct.gridMax = 120;
+  ct.plan = null; ct.q = ''; ct.picked = new Set(); ct.fLink = ct.fSub = ct.fSport = ct.fCt = ct.fRv = ct.fGc = ct.fDone = ''; ct.gridMax = 120;
   if (!ct.target) ct.target = t.suggest;
   const btn = $('ctRefresh');
   if (btn && ct.cards.length) {   // refresh: keep the page, show it working
@@ -3341,6 +3351,10 @@ const ctMatch = (r) => !ct.q || [...Object.values(r), r.AC_NUMBER != null ? ctAC
 const ctPill = (cur, on) => (!on ? `<span class="ct-pill">${esc(cur || '—')}</span>` : cur === ct.target ? `<span class="ct-pill ok">${esc(cur)}</span>` : `<span class="ct-pill">${esc(cur || '—')}</span> → <span class="ct-pill new">${esc(ct.target || '?')}</span>`);
 const ctImg = (f, b, t) => (f ? `<img loading="lazy" src="${esc(f)}" alt="" data-zoom="${esc(f)}" data-lb="${esc(f)}|${esc(b || '')}" data-lbt="${esc(t || '')}">` : '');
 
+// Finished = set, card type and card all on the target sport, card type task approved/override, review approved
+const ctDone = (c) => !!ct.target && c.SET_SPORT === ct.target && c.SPORT === ct.target && c.CARD_SPORT === ct.target
+  && ctApproved(c.CARD_TYPE_APPROVED, c.CARD_TYPE_TASK_STATUS, ['approved', 'reviewer_override']) && ctApproved(c.REVIEW_APPROVED, c.REVIEW_TASK_STATUS, ['approved']);
+const ctDoneBadge = '<span class="ct-done" title="Set, card type and card are on the new sport; card type and review approved">✓ COMPLETE</span>';
 const ctCardSportPill = (c) => (c.CARD_SPORT == null ? '' : c.CARD_SPORT === c.SPORT ? `<span class="ct-pill" title="Sport published on the card">card ✓ ${esc(c.CARD_SPORT)}</span>` : `<span class="ct-pill err" title="Card still shows this sport — publish to card">card: ${esc(c.CARD_SPORT || '—')}</span>`);
 const ctNeeds = (c) => c.SPORT !== ct.target || (ct.optSet && c.SET_SPORT != null && c.SET_SPORT !== ct.target) || (ct.optPublish && c.CARD_SPORT != null && c.CARD_SPORT !== ct.target);
 const CT_STEPS = [
@@ -3454,6 +3468,7 @@ function ctCardFilter(c) {
   if (ct.fGc && ctGcLabel(c) !== ct.fGc) return false;
   if (ct.fCt && ctCtLabel(c) !== ct.fCt) return false;
   if (ct.fRv && ctRvLabel(c) !== ct.fRv) return false;
+  if (ct.fDone && (ct.fDone === '✓ complete') !== ctDone(c)) return false;
   if (ct.fLink && ctLinkType(c) !== ct.fLink) return false;
   if (ct.fSub && String(c.SUBSET_NAME || '').trim() !== ct.fSub) return false;
   if (ct.fSport && (c.SPORT || '—') !== ct.fSport) return false;
@@ -3468,7 +3483,8 @@ function ctFilterBar(cards) {
     + sel('ctFGc', 'Grader', ct.fGc, uniq(ctGcLabel))
     + sel('ctFCt', 'Card type', ct.fCt, uniq(ctCtLabel))
     + sel('ctFRv', 'Review', ct.fRv, uniq(ctRvLabel))
-    + (ct.fLink || ct.fSub || ct.fSport || ct.fCt || ct.fRv || ct.fGc ? `<button class="btn ghost small" type="button" id="ctFClear">✕ CLEAR</button>` : '');
+    + sel('ctFDone', 'Done', ct.fDone, ['✓ complete', 'not complete'])
+    + (ct.fLink || ct.fSub || ct.fSport || ct.fCt || ct.fRv || ct.fGc || ct.fDone ? `<button class="btn ghost small" type="button" id="ctFClear">✕ CLEAR</button>` : '');
 }
 const ctNum = (v) => (v == null || v === '' ? '—' : (Math.round(Number(v) * 10) / 10).toString());
 function ctGrades(c) {
@@ -3490,14 +3506,19 @@ function ctCardsGrid(cards) {
     const ctOk = ctApproved(c.CARD_TYPE_APPROVED, c.CARD_TYPE_TASK_STATUS, ['approved', 'reviewer_override']);
     const rvOk = ctApproved(c.REVIEW_APPROVED, c.REVIEW_TASK_STATUS, ['approved']);
     const sub = (l, v, cls) => `<div class="${cls || ''}"><label>${l}</label><div class="v">${esc(ctNum(v))}</div></div>`;
-    return `<div class="ct-card ${on ? 'sel' : ''}" data-ctcard="${esc(id)}">
+    return `<div class="ct-card ${on ? 'sel' : ''} ${ctDone(c) ? 'done' : ''}" data-ctcard="${esc(id)}">
       <div class="top"><a class="i" href="#" data-ctinfo="${esc(id)}" title="Card details">i</a>
         <span class="gr">${grade}</span><input type="checkbox" data-ctpickone="${esc(id)}" ${on ? 'checked' : ''} title="Select"></div>
       <div class="pic">${f ? `<img loading="lazy" src="${esc(f)}" alt="" data-lb="${esc(f)}|${esc(b || '')}" data-lbt="${esc(title)}">` : '<span class="ct-sub">no image</span>'}</div>
       <div class="nm" title="${esc(c.CARD_NAME)}">${esc(c.CARD_NAME)}</div>
       <div class="st">${[String(c.SET_NAME || c.SET_CODE || '').trim(), String(c.SUBSET_NAME || '').trim()].filter(Boolean).map(esc).join(' · ')} · <b>#${esc(c.SET_NUMBER)}</b></div>
-      <div class="pills">${c.CARD_STATUS ? `<span class="ct-pill new">${esc(String(c.CARD_STATUS).replace(/_/g, ' '))}</span>` : ''}${ctPill(c.SPORT, true)}${ctCardSportPill(c)}</div>
-      <div class="pills"><span class="ct-sub" style="font-size:10px">Card type</span>${ctStatusPill(ctCtLabel(c), ctOk)}<span class="ct-sub" style="font-size:10px">Review</span>${ctStatusPill(ctRvLabel(c), rvOk)}</div>
+      <div class="ct-rows">
+        <div>${c.CARD_STATUS ? `<span class="ct-pill new">${esc(String(c.CARD_STATUS).replace(/_/g, ' '))}</span>` : ''}${ctDone(c) ? ctDoneBadge : ''}</div>
+        <div><label>Set</label>${ctPill(c.SET_SPORT, true)}</div>
+        <div><label>Card</label>${ctPill(c.CARD_SPORT, true)}</div>
+        <div title="Card type sport: ${esc(c.SPORT || '—')}"><label>Card type</label>${ctStatusPill(ctCtLabel(c), ctOk)}</div>
+        <div><label>Review</label>${ctStatusPill(ctRvLabel(c), rvOk)}</div>
+      </div>
       <div class="sg">${sub('Centering', c.CENTERING)}${sub('Corners', c.CORNERS)}${sub('Edges', c.EDGES)}${sub('Surface', c.SURFACE)}${sub('Overall', c.OVERALL, 'ov')}${c.SIGNATURE != null ? sub('Auto', c.SIGNATURE) : ''}</div>
       <div class="ft"><span>AC <b>${esc(ac ? ac.replace(/^8AC0*/, '') : '—')}</b>${ac ? `<span class="cp" data-copy="${esc(ac)}" title="Copy ${esc(ac)}">⧉</span>` : ''}</span><b>${esc(ev)}</b></div>
       <div class="ft"><span>Order <b>${esc(c.ORDER_NUMBER ?? '—')}</b>${c.ORDER_NUMBER ? `<span class="cp" data-copy="${esc(c.ORDER_NUMBER)}" title="Copy order number">⧉</span>` : ''}</span><span>${c.CARDS_TOTAL ? esc(c.CARDS_TOTAL) + ' card' + (c.CARDS_TOTAL == 1 ? '' : 's') : ''}</span></div>
@@ -3514,15 +3535,15 @@ function ctCardsTable(cards) {
   const hasLinks = cards.some((c) => c.CARD_TYPE_ADMIN_URL);
   const lt = (c) => { const t = ctLinkType(c); const short = { 'Card type + review': 'CT + review', 'Card type task': 'CT task' }[t] || t; return `<span class="ct-pill ${t === 'No link' ? 'err' : t === 'Order card' ? '' : 'new'}" title="${esc(t)}">${esc(short)}</span>`; };
   return `${hasLinks ? '' : `<div class="ct-warn" style="padding:8px">Question 50328 has no CARD_TYPE_ADMIN_URL column yet. Paste the links version of the query into 50328 to get admin links here.</div>`}
-    <table><colgroup><col style="width:30px"><col style="width:64px"><col style="width:8%"><col style="width:96px"><col style="width:46px"><col style="width:7%"><col><col style="width:46px"><col><col style="width:150px"><col style="width:40px"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:76px"></colgroup><thead><tr><th><input type="checkbox" id="ctPickAll" title="Select all shown" ${all.length && all.every((c) => ct.picked.has(ctKey(c))) ? 'checked' : ''}></th><th>Admin</th><th>Link</th><th>8AC</th><th>Front</th><th>Set ID</th><th>Insert</th><th>#</th><th>Card</th><th>Grades</th><th title="Cards">#C</th><th>Sport</th><th>Card type</th><th>Review</th><th></th></tr></thead><tbody>
-    ${rows.map((c) => `<tr>
+    <table><colgroup><col style="width:30px"><col style="width:64px"><col style="width:8%"><col style="width:96px"><col style="width:46px"><col style="width:7%"><col><col style="width:46px"><col><col style="width:150px"><col style="width:40px"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:54px"><col style="width:76px"></colgroup><thead><tr><th><input type="checkbox" id="ctPickAll" title="Select all shown" ${all.length && all.every((c) => ct.picked.has(ctKey(c))) ? 'checked' : ''}></th><th>Admin</th><th>Link</th><th>8AC</th><th>Front</th><th>Set ID</th><th>Insert</th><th>#</th><th>Card</th><th>Grades</th><th title="Cards">#C</th><th>Sport</th><th>Card type</th><th>Review</th><th title="Set, card type and card on the new sport · card type override/approved · review approved" style="text-align:center">Done</th><th></th></tr></thead><tbody>
+    ${rows.map((c) => `<tr class="${ctDone(c) ? 'ct-tr-done' : ''}">
       <td><input type="checkbox" data-ctpickone="${esc(ctKey(c))}" ${ct.picked.has(ctKey(c)) ? 'checked' : ''}></td>
       <td><a href="#" data-ctinfo="${esc(ctKey(c))}" title="Card details" style="color:var(--neon);text-decoration:none;margin-right:6px">ⓘ</a>${c.CARD_TYPE_ADMIN_URL ? `<a href="${esc(c.CARD_TYPE_ADMIN_URL)}" target="_blank" rel="noopener" style="color:var(--neon);white-space:nowrap">Click Me</a>` : ''}</td>
       <td>${lt(c)}</td><td style="white-space:nowrap">${esc(ctAC(c.AC_NUMBER))}</td>
       <td>${c.FRONT_SLAB_PICTURE_URL ? ctImg(c.FRONT_SLAB_PICTURE_URL, c.BACK_SLAB_PICTURE_URL, `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}`) : ctImg(c.FRONT_PICTURE_URL, c.BACK_PICTURE_URL, `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}`)}</td>
       <td>${esc(c.SET_CODE)}</td><td>${esc(String(c.SUBSET_NAME || '').trim())}</td><td>${esc(c.SET_NUMBER)}</td><td>${esc(c.CARD_NAME)}</td>
       <td>${ctGrades(c)}</td>
-      <td>${esc(c.CARDS_TOTAL ?? '')}</td><td class="ct-sp">${ctPill(c.SPORT, true)} ${ctCardSportPill(c)}</td><td>${ctStatusPill(ctCtLabel(c), ctApproved(c.CARD_TYPE_APPROVED, c.CARD_TYPE_TASK_STATUS, ['approved', 'reviewer_override']))}</td><td>${ctStatusPill(ctRvLabel(c), ctApproved(c.REVIEW_APPROVED, c.REVIEW_TASK_STATUS, ['approved']))}</td><td>${!ctNeeds(c) && !ct.optApprove ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(ctKey(c))}" ${ct.running || isDemo() ? 'disabled' : ''} title="Change just this card type now">CHANGE</button>`}</td></tr>`).join('') || '<tr><td colspan="15" class="ct-sub">No cards match.</td></tr>'}</tbody></table>
+      <td>${esc(c.CARDS_TOTAL ?? '')}</td><td class="ct-sp">${ctPill(c.SPORT, true)} ${ctCardSportPill(c)}</td><td>${ctStatusPill(ctCtLabel(c), ctApproved(c.CARD_TYPE_APPROVED, c.CARD_TYPE_TASK_STATUS, ['approved', 'reviewer_override']))}</td><td>${ctStatusPill(ctRvLabel(c), ctApproved(c.REVIEW_APPROVED, c.REVIEW_TASK_STATUS, ['approved']))}</td><td style="text-align:center">${ctDone(c) ? '<span class="ct-check" title="Complete: set, card type and card on ' + esc(ct.target) + ' · card type ' + esc(ctCtLabel(c)) + ' · review approved">✓</span>' : ''}</td><td>${ctDone(c) ? '' : !ctNeeds(c) && !ct.optApprove ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(ctKey(c))}" ${ct.running || isDemo() ? 'disabled' : ''} title="Change just this card type now">CHANGE</button>`}</td></tr>`).join('') || '<tr><td colspan="16" class="ct-sub">No cards match.</td></tr>'}</tbody></table>
     ${all.length > 1000 ? `<div class="ct-sub" style="padding:8px">Showing 1,000 of ${all.length}. Search or filter to narrow.</div>` : `<div class="ct-sub" style="padding:8px">${all.length} of ${cards.length} cards</div>`}`;
 }
 function ctBind() {
@@ -3535,7 +3556,8 @@ function ctBind() {
   if ($('ctFGc')) $('ctFGc').onchange = (e) => { ct.fGc = e.target.value; ct.plan = null; ct.gridMax = 120; ctRender(); };
   if ($('ctFCt')) $('ctFCt').onchange = (e) => { ct.fCt = e.target.value; ct.plan = null; ctRender(); };
   if ($('ctFRv')) $('ctFRv').onchange = (e) => { ct.fRv = e.target.value; ct.plan = null; ctRender(); };
-  if ($('ctFClear')) $('ctFClear').onclick = () => { ct.fLink = ct.fSub = ct.fSport = ct.fCt = ct.fRv = ct.fGc = ''; ct.plan = null; ctRender(); };
+  if ($('ctFDone')) $('ctFDone').onchange = (e) => { ct.fDone = e.target.value; ct.plan = null; ct.gridMax = 120; ctRender(); };
+  if ($('ctFClear')) $('ctFClear').onclick = () => { ct.fLink = ct.fSub = ct.fSport = ct.fCt = ct.fRv = ct.fGc = ct.fDone = ''; ct.plan = null; ctRender(); };
   if ($('ctPickAll')) $('ctPickAll').onchange = (e) => { ctShown().forEach((c) => (e.target.checked ? ct.picked.add(ctKey(c)) : ct.picked.delete(ctKey(c)))); ct.lastPick = null; ctSyncPicks(); };
   const tb = $('ctList');
   if (tb) tb.addEventListener('click', (e) => {

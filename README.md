@@ -196,3 +196,5 @@ v1.9.0 — Steps 4 and 5 ported from TAG-BOT (arena-tag-mcp lib/admin.ts regener
 - after approving, re-reads the card up to 3 times to confirm the sport
 
 v1.9.1 — Approve card type sends only fields that exist as columns in admin's card_type_grades table (73 columns, read from the Snowflake mirror ADMIN.CARD_TYPE_GRADES). Fixes HTTP 500 'column back_picture_url … does not exist'.
+
+v1.9.2 — Card view: status stacked in rows (status · Set · Card · Card type · Review) with a glowing ✓ COMPLETE badge and green outline when finished. Table: new DONE column with a green ✓ (set, card type and card on the new sport, card type override/approved, review approved) and a light green row; CHANGE hidden on finished rows. New filter Done: ✓ complete / not complete.
