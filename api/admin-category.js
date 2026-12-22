@@ -102,8 +102,8 @@ const reviewer = (me) => ({
   name: envv('CATEGORY_REVIEW_NAME', 'Alan Bailey'),
 });
 
-// Cards are independent, so a few run at once (admin handles each card's own requests in order). CATEGORY_CONCURRENCY, default 4.
-const CONC = Math.max(1, Math.min(8, Number(envv('CATEGORY_CONCURRENCY', '4')) || 4));
+// Cards are independent, so a few run at once (admin handles each card's own requests in order). CATEGORY_CONCURRENCY, default 3 (the page runs 2 batches at once, so 6 cards in flight).
+const CONC = Math.max(1, Math.min(8, Number(envv('CATEGORY_CONCURRENCY', '3')) || 3));
 async function pool(list, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const x = list[i++]; await fn(x); } })); }
 let GRADER = null;   // grader id looked up once per server instance
 
