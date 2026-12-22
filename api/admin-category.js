@@ -84,6 +84,16 @@ async function adminCall(m, url, opts) {
   return r;
 }
 
+// Admin returns an HTML error page with the database message in <pre>; pull out the actual reason (the part after the SQL).
+function errText(status, t) {
+  let x = String(t || '');
+  const pre = x.match(/<pre>([\s\S]*?)<\/pre>/i); if (pre) x = pre[1];
+  x = x.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const cut = x.lastIndexOf(' - ');
+  const why = cut > 0 ? x.slice(cut + 3) : x;
+  return `HTTP ${status}: ${why.slice(0, 300)}${cut > 0 ? `  [${x.slice(0, 60)}…]` : ''}`;
+}
+
 // Who the approvals are credited to. Defaults are Alan's own admin IDs from his DevTools captures (Dec 21–22);
 // Vercel env vars override them (set them if someone else runs approvals).
 const reviewer = (me) => ({
@@ -124,7 +134,7 @@ async function publishCards(req, res, me, ids, sport, body) {
         const lb = { ...rec }; for (const f of LABEL_BLANK) lb[f] = null;
         const lr = await adminCall(m, labelUrl, { method: 'PATCH', body: JSON.stringify(lb) });
         const lt = await lr.text(); steps.push(`PATCH /cards/generate_label_images → ${lr.status}`);
-        if (!lr.ok) { results.push({ id, ok: false, status: lr.status, before, step: steps.join(' · '), error: `Labels failed (HTTP ${lr.status}): ${lt.replace(/\s+/g, ' ').slice(0, 200)}` }); continue; }
+        if (!lr.ok) { results.push({ id, ok: false, status: lr.status, before, step: steps.join(' · '), error: 'Labels failed — ' + errText(lr.status, lt) }); continue; }
         let lj = null; try { lj = JSON.parse(lt); } catch {}
         if (lj && lj.data && !lj.frontLabelPictureUrl) lj = lj.data;
         if (lj && typeof lj === 'object') Object.assign(rec, lj);
@@ -140,7 +150,7 @@ async function publishCards(req, res, me, ids, sport, body) {
       const ok = r.ok;
       if (ok && after !== undefined && after !== sport) steps.push(`card sport saves at step 5 (Approve review)`);
       results.push({ id, ok, status: r.status, before, after, note: ok && after !== sport ? 'Images rebuilt. Card sport saves when the review is approved (step 5).' : undefined, step: steps.join(' · '),
-        error: ok ? undefined : `HTTP ${r.status}: ${t.replace(/\s+/g, ' ').slice(0, 200)}` });
+        error: ok ? undefined : errText(r.status, t) });
     } catch (e) { results.push({ id, ok: false, step: steps.join(' · '), error: String(e.message || e) }); }
   }
   const real = results.filter((x) => !x.dryRun && x.status);
@@ -180,7 +190,7 @@ async function approveReviews(req, res, me, body, step) {
       const now = Date.now();
       const payload = { graderId, gradingTaskId: task, startedAt: new Date(now - 8000).toISOString(), finishedAt: new Date(now).toISOString(), duration: 8, kind: 'review', status: 'approved',
         name, userId, cardId: id, side: 'none' };   // fields as in admin's own POST /grades/review (DevTools Dec 22, Ahri 793a0009…)
-      for (const k of REVIEW_FROM_CARD) payload[k] = k in rec ? rec[k] : null;
+      for (const k of REVIEW_FROM_CARD) if (k in rec) payload[k] = rec[k];   // only fields the card really has — sending made-up ones (e.g. V1 label urls, endYear) breaks admin's insert
       const want = String(body.sport || '').trim(); if (want) payload.sport = want;   // the card still reads the old sport until this approval saves it
       if (isCt) {   // card type step approval (Dec 21 payload): verified flags on, card set id from the card type
         Object.assign(payload, { isSetVerified: true, isInsertVerified: true, isCardTypeVerified: true, isParallelVerified: true });
@@ -191,7 +201,7 @@ async function approveReviews(req, res, me, body, step) {
       const t = await r.text(); steps.push(`POST ${url.replace(API, '')} → ${r.status}`);
       let out = null; try { out = JSON.parse(t); } catch {}
       let ok = r.ok && (!out || out.status === undefined || out.status === 'approved');
-      let after, err = ok ? undefined : `HTTP ${r.status}: ${t.replace(/\s+/g, ' ').slice(0, 200)}`;
+      let after, err = ok ? undefined : errText(r.status, t);
       if (ok && want && !isCt) {   // the review approval is what writes the new data onto the card — confirm it stuck
         try { const g2 = await adminCall(m, getUrl(id), { method: 'GET' }); let r2 = null; try { r2 = JSON.parse(await g2.text()); } catch {} if (r2 && r2.data && !r2.id) r2 = r2.data; after = r2 && r2.sport; steps.push(`card sport → ${after}`); } catch {}
         if (after !== undefined && after !== want) { ok = false; err = `Review approved (grade ${out && out.id ? String(out.id).slice(0, 8) + '…' : 'saved'}) but card sport is still "${after}"`; }
