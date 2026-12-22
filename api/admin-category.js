@@ -102,55 +102,85 @@ const reviewer = (me) => ({
   name: envv('CATEGORY_REVIEW_NAME', 'Alan Bailey'),
 });
 
-// Publish the card type's sport onto each card, like the review page's "Publish New Data"
-const LABEL_BLANK = ['frontLabelPictureUrl', 'backLabelPictureUrl', 'frontPrintLabelPictureUrl', 'backPrintLabelPictureUrl', 'frontAutoLabelPictureUrl', 'backAutoLabelPictureUrl',
-  'frontV2LabelPictureUrl', 'backV2LabelPictureUrl', 'frontSlabPictureUrl', 'backSlabPictureUrl', 'frontV2SlabPictureUrl', 'backV2SlabPictureUrl'];
+// ===== Steps 4 and 5 — ported from TAG-BOT (arena-tag-mcp lib/admin.ts: regenerateImages / approveReview / fullCard), which works live =====
+const LABEL_KEYS = ['frontLabelPictureUrl', 'backLabelPictureUrl', 'frontPrintLabelPictureUrl', 'backPrintLabelPictureUrl'];
+const asAsset = (u) => {   // the review page stores storage.googleapis.com/arenaxlab/... links as assets.arenaclub.com/...?ixlib=react-9.7.0
+  if (typeof u !== 'string' || !u) return u;
+  const mm = u.match(/^https:\/\/storage\.googleapis\.com\/arenaxlab\/(.+)$/);
+  return mm ? `https://assets.arenaclub.com/${mm[1]}${mm[1].includes('?') ? '' : '?ixlib=react-9.7.0'}` : u;
+};
 const needsLabels = (rec) => envv('CATEGORY_LABELS', '1') !== '0' && rec && rec.gradingCompany === 'arena_club';
+const unwrap = (j) => (j && typeof j === 'object' && j.card && typeof j.card === 'object' ? j.card : j && j.data && !j.id ? j.data : j);
+async function getJson(m, path) {
+  const r = await adminCall(m, `${API}${path}`, { method: 'GET', _alt: true });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
+  if (!r.ok) throw new Error(`${path.split('?')[0]} ${r.status}: ${errText(r.status, t).slice(0, 160)}`);
+  return j;
+}
+async function reviewTasks(m, id) {
+  const j = await getJson(m, `/grading_tasks?limit=100&offset=0&search=&where=card_id=${id}`);
+  const list = Array.isArray(j && j.data) ? j.data : Array.isArray(j) ? j : [];
+  return list.filter((t) => t && (t.kind === 'review' || t.skill === 'review')).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+const lastGrade = (tasks) => tasks.flatMap((t) => t.grades || []).sort((a, b) => String(b.finishedAt || b.createdAt).localeCompare(String(a.finishedAt || a.createdAt)))[0] || {};
+// GET /cards/{id} (same as TAG-BOT), then fill anything the slim card lacks from the card's last review grade, as the review page has it
+async function loadCard(m, id) {
+  const card = unwrap(await getJson(m, `/cards/${id}`));
+  if (!card || card.id !== id) throw new Error('could not read card');
+  let tasks = [];
+  try {
+    tasks = await reviewTasks(m, id);
+    const last = lastGrade(tasks);
+    const skip = new Set(['id', 'createdAt', 'updatedAt', 'status', 'kind', 'name', 'graderId', 'userId', 'gradingTaskId', 'cardId', 'startedAt', 'finishedAt', 'duration',
+      'isVerified', 'verificationDuration', 'notes', 'tags', 'overall', 'centering', 'corners', 'edges', 'surface']);
+    for (const [k, v] of Object.entries(last)) if (!skip.has(k) && (card[k] === undefined || card[k] === null) && v !== undefined && v !== null) card[k] = v;
+  } catch {}
+  return { card, tasks };
+}
+const readSport = async (m, id) => { try { return unwrap(await getJson(m, `/cards/${id}`)).sport; } catch { return undefined; } };
+
+// Step 4 — the review page's "Publish New Data": card with the new sport → labels (Arena Club) → slab images → keep the links
 async function publishCards(req, res, me, ids, sport, body) {
   const m = authMode();
-  const getUrl = (id) => envv('CATEGORY_CARD_GET_URL', `${API}/admin/v1/cards/{id}`).replace(/\{id\}/g, encodeURIComponent(id));
-  const pubUrl = envv('CATEGORY_PUBLISH_URL', `${API}/cards/generate_slab_images`);
-  const labelUrl = envv('CATEGORY_LABEL_URL', `${API}/cards/generate_label_images`);
   const results = [];
   for (const id of ids.slice(0, 10)) {
     if (!UUID.test(String(id))) { results.push({ id, ok: false, error: 'Bad card ID' }); continue; }
     if (!m.have) { results.push({ id, ok: false, error: 'Admin is not connected (SuperTokens)' }); continue; }
     const steps = [];
     try {
-      const g = await adminCall(m, getUrl(id), { method: 'GET' });
-      const gt = await g.text(); steps.push(`GET /admin/v1/cards/${id.slice(0, 8)}… → ${g.status}`);
-      let rec = null; try { rec = JSON.parse(gt); } catch {}
-      if (rec && rec.data && !rec.id) rec = rec.data;
-      if (!g.ok || !rec || rec.id !== id) { results.push({ id, ok: false, status: g.status, step: steps.join(' · '), error: `Could not read card (HTTP ${g.status}): ${gt.replace(/\s+/g, ' ').slice(0, 160)}` }); continue; }
-      const before = rec.sport;
-      if (body.dryRun) { results.push({ id, ok: true, dryRun: true, before, labels: needsLabels(rec), request: { method: 'PATCH', url: (needsLabels(rec) ? labelUrl + ' then ' : '') + pubUrl, body: `{…card record from GET, sport:"${sport}"}` } }); continue; }
-      const hasSlab = !!(rec.frontSlabPictureUrl || rec.frontV2SlabPictureUrl);
-      if (before === sport && hasSlab && !body.force) { results.push({ id, ok: true, status: 200, before, after: sport, step: steps.concat('already ' + sport + ' with slab images').join(' · ') }); continue; }
-      rec.sport = sport;
-      // Arena Club slabs: rebuild the labels first (admin's PATCH /cards/generate_label_images, DevTools Dec 22 — Ahri 8AC004407019).
-      // Admin sends the card record with the label/slab image fields blanked; the response holds the new label URLs + labelVersion,
-      // which go into the record before the slab images are generated from it.
-      if (needsLabels(rec)) {
-        const lb = { ...rec }; for (const f of LABEL_BLANK) lb[f] = null;
-        const lr = await adminCall(m, labelUrl, { method: 'PATCH', body: JSON.stringify(lb) });
-        const lt = await lr.text(); steps.push(`PATCH /cards/generate_label_images → ${lr.status}`);
+      const { card } = await loadCard(m, id); steps.push('GET /cards');
+      const before = card.sport;
+      const labels = needsLabels(card);
+      if (body.dryRun) { results.push({ id, ok: true, dryRun: true, before, labels, request: { method: 'PATCH', url: `${labels ? API + '/cards/generate_label_images then ' : ''}${API}/cards/generate_slab_images`, body: `{…card from GET /cards, sport:"${sport}"}` } }); continue; }
+      if (before === sport && card.frontSlabPictureUrl && !body.force) { results.push({ id, ok: true, status: 200, before, after: sport, step: steps.concat('already ' + sport + ' with slab images').join(' · ') }); continue; }
+      card.sport = sport;
+      const links = {};
+      if (labels) {
+        const lr = await adminCall(m, `${API}/cards/generate_label_images`, { method: 'PATCH', body: JSON.stringify(card) });
+        const lt = await lr.text(); steps.push(`generate_label_images → ${lr.status}`);
         if (!lr.ok) { results.push({ id, ok: false, status: lr.status, before, step: steps.join(' · '), error: 'Labels failed — ' + errText(lr.status, lt) }); continue; }
-        let lj = null; try { lj = JSON.parse(lt); } catch {}
-        if (lj && lj.data && !lj.frontLabelPictureUrl) lj = lj.data;
-        if (lj && typeof lj === 'object') Object.assign(rec, lj);
+        let lj = {}; try { lj = JSON.parse(lt) || {}; } catch {}
+        for (const k of LABEL_KEYS) if (lj[k]) links[k] = card[k] = asAsset(lj[k]);
+        if (links.frontLabelPictureUrl) links.frontV2LabelPictureUrl = card.frontV2LabelPictureUrl = links.frontLabelPictureUrl;
+        if (links.backLabelPictureUrl) links.backV2LabelPictureUrl = card.backV2LabelPictureUrl = links.backLabelPictureUrl;
+        if (lj.labelVersion != null) links.labelVersion = card.labelVersion = lj.labelVersion;
+        if (!links.frontLabelPictureUrl) { results.push({ id, ok: false, status: lr.status, before, step: steps.join(' · '), error: `Label not rebuilt — admin returned no label (${lt.slice(0, 120)})` }); continue; }
       }
-      const r = await adminCall(m, pubUrl, { method: 'PATCH', body: JSON.stringify(rec) });
-      const t = await r.text(); steps.push(`PATCH /cards/generate_slab_images → ${r.status}`);
-      let after;
-      if (r.ok) {   // read back to confirm the card now carries the sport
-        try { const g2 = await adminCall(m, getUrl(id), { method: 'GET' }); let r2 = null; try { r2 = JSON.parse(await g2.text()); } catch {} if (r2 && r2.data && !r2.id) r2 = r2.data; after = r2 && r2.sport; steps.push(`check → ${after}`); } catch {}
+      const sr = await adminCall(m, `${API}/cards/generate_slab_images`, { method: 'PATCH', body: JSON.stringify(card) });
+      const st = await sr.text(); steps.push(`generate_slab_images → ${sr.status}`);
+      if (!sr.ok) { results.push({ id, ok: false, status: sr.status, before, step: steps.join(' · '), error: errText(sr.status, st) }); continue; }
+      let sj = {}; try { sj = JSON.parse(st) || {}; } catch {}
+      for (const k of ['frontSlabPictureUrl', 'backSlabPictureUrl']) if (sj[k]) links[k] = card[k] = asAsset(sj[k]);
+      if (links.frontSlabPictureUrl) links.frontV2SlabPictureUrl = links.frontSlabPictureUrl;
+      if (links.backSlabPictureUrl) links.backV2SlabPictureUrl = links.backSlabPictureUrl;
+      // keep the new image links on the card (TAG-BOT: PATCH /cards/{id} with just the links) so step 5 picks them up
+      if (Object.keys(links).length && envv('CATEGORY_SAVE_IMAGE_LINKS', 'true') !== 'false') {
+        const pr = await adminCall(m, `${API}/cards/${id}`, { method: 'PATCH', body: JSON.stringify(links) });
+        steps.push(`save image links → ${pr.status}`);
+        if (!pr.ok) steps.push('links will be sent with the approval instead');
       }
-      // Live test Dec 22 (Calm Rune 8AC004397494): generate_slab_images returns OK but does not save sport on the card —
-      // the card picks up the new sport when the review is approved (step 5). So Publish passes on HTTP OK and just notes the sport.
-      const ok = r.ok;
-      if (ok && after !== undefined && after !== sport) steps.push(`card sport saves at step 5 (Approve review)`);
-      results.push({ id, ok, status: r.status, before, after, note: ok && after !== sport ? 'Images rebuilt. Card sport saves when the review is approved (step 5).' : undefined, step: steps.join(' · '),
-        error: ok ? undefined : errText(r.status, t) });
+      if (!links.frontSlabPictureUrl) steps.push('admin returned no slab links');
+      results.push({ id, ok: true, status: sr.status, before, links, note: 'Images rebuilt. Card sport saves when the review is approved (step 5).', step: steps.join(' · ') });
     } catch (e) { results.push({ id, ok: false, step: steps.join(' · '), error: String(e.message || e) }); }
   }
   const real = results.filter((x) => !x.dryRun && x.status);
@@ -161,49 +191,71 @@ async function publishCards(req, res, me, ids, sport, body) {
   return res.status(200).json({ results, ran: results.filter((x) => x.ok && !x.dryRun).length });
 }
 
-// Approve the review on each card (like the review page's Approve button)
-const REVIEW_FROM_CARD = ['cardTypeId', 'overall', 'centering', 'corners', 'edges', 'surface', 'signature', 'gradingReport', 'year', 'sport', 'team', 'playerName', 'brand', 'setName', 'setNumber', 'parallelName', 'gradingCompany',
-  'frontPictureUrl', 'backPictureUrl', 'frontLabelPictureUrl', 'backLabelPictureUrl', 'frontSlabPictureUrl', 'backSlabPictureUrl', 'isRookie', 'isRelic', 'insert', 'searchBrand', 'labelSetName', 'labelPlayerName', 'labelParallel',
-  'rarity', 'isFullArt', 'holo', 'edition', 'setId', 'subsetId', 'parallelId', 'frontTrimmedPictureUrl', 'backTrimmedPictureUrl', 'frontV1LabelPictureUrl', 'backV1LabelPictureUrl', 'frontV2LabelPictureUrl', 'backV2LabelPictureUrl',
-  'frontPrintLabelPictureUrl', 'backPrintLabelPictureUrl', 'frontV1SlabPictureUrl', 'backV1SlabPictureUrl', 'frontV2SlabPictureUrl', 'backV2SlabPictureUrl', 'language', 'labelVersion', 'slabKind', 'frontAutoLabelPictureUrl', 'backAutoLabelPictureUrl',
-  'endYear', 'parallelNumber', 'parallelTotal', 'frontPictureId', 'backPictureId'];
+// Step 5 — the review page's "Approve": POST /grades/review with exactly the fields the review page sends (TAG-BOT's REVIEW_KEYS)
+const REVIEW_KEYS = [
+  'backAutoLabelPictureUrl', 'backLabelPictureUrl', 'backPictureId', 'backPictureUrl', 'backPrintLabelPictureUrl', 'backSlabPictureUrl',
+  'backTrimmedPictureUrl', 'backV2LabelPictureUrl', 'backV2SlabPictureUrl', 'brand', 'cardId', 'cardTypeId', 'centering', 'corners', 'duration',
+  'edges', 'edition', 'finishedAt', 'frontAutoLabelPictureUrl', 'frontLabelPictureUrl', 'frontPictureId', 'frontPictureUrl',
+  'frontPrintLabelPictureUrl', 'frontSlabPictureUrl', 'frontTrimmedPictureUrl', 'frontV2LabelPictureUrl', 'frontV2SlabPictureUrl', 'graderId',
+  'gradingCompany', 'gradingReport', 'gradingTaskId', 'holo', 'insert', 'isFullArt', 'isRelic', 'isRookie', 'kind', 'labelParallel',
+  'labelPlayerName', 'labelSetName', 'labelVersion', 'language', 'name', 'overall', 'parallelId', 'parallelName', 'parallelNumber',
+  'parallelTotal', 'playerName', 'rarity', 'searchBrand', 'setId', 'setName', 'setNumber', 'side', 'signature', 'slabKind', 'sport',
+  'startedAt', 'status', 'subsetId', 'surface', 'team', 'userId', 'year',
+];
+// Card type approval (step 3) — card_type_grades has no image / slab columns
+const CT_SKIP = /(Label|Slab|Trimmed|Print|Auto)PictureUrl$|^(labelVersion|slabKind|gradingReport|side)$/;
 async function approveReviews(req, res, me, body, step) {
   const isCt = step === 'card_type';
   const m = authMode();
-  const { graderId, userId, name } = reviewer(me);
-  const getUrl = (id) => envv('CATEGORY_CARD_GET_URL', `${API}/admin/v1/cards/{id}`).replace(/\{id\}/g, encodeURIComponent(id));
+  const R = reviewer(me);
   const url = isCt ? envv('CATEGORY_CT_APPROVE_URL', `${API}/grades/card_type`) : envv('CATEGORY_REVIEW_URL', `${API}/grades/review`);
+  const want = String(body.sport || '').trim();
   const items = (Array.isArray(body.items) ? body.items : []).slice(0, 10);
   const results = [];
+  let graderId = R.graderId;
+  if (m.have && !envv('CATEGORY_REVIEW_GRADER_ID')) { try { const g = await getJson(m, `/users/${R.userId}/grader`); if (g && g.id) graderId = g.id; } catch {} }   // TAG-BOT looks the grader up
   for (const it of items) {
-    const id = String(it.cardId || ''), task = String(it.reviewTaskId || '');
-    if (!UUID.test(id) || !UUID.test(task)) { results.push({ id, ok: false, error: 'Missing card or review task ID' }); continue; }
-    if (!graderId && !body.dryRun) { results.push({ id, ok: false, error: 'Set CATEGORY_REVIEW_GRADER_ID (and CATEGORY_REVIEW_USER_ID / _NAME) in Vercel first' }); continue; }
+    const id = String(it.cardId || ''), taskIn = String(it.reviewTaskId || '');
+    if (!UUID.test(id)) { results.push({ id, ok: false, error: 'Missing card ID' }); continue; }
     if (!m.have) { results.push({ id, ok: false, error: 'Admin is not connected (SuperTokens)' }); continue; }
     const steps = [];
     try {
-      const g = await adminCall(m, getUrl(id), { method: 'GET' });
-      const gt = await g.text(); steps.push(`GET card → ${g.status}`);
-      let rec = null; try { rec = JSON.parse(gt); } catch {}
-      if (rec && rec.data && !rec.id) rec = rec.data;
-      if (!g.ok || !rec || rec.id !== id) { results.push({ id, ok: false, status: g.status, step: steps.join(' · '), error: `Could not read card (HTTP ${g.status})` }); continue; }
+      const { card: c, tasks } = await loadCard(m, id); steps.push('GET /cards + review grade');
+      const links = it.links && typeof it.links === 'object' ? it.links : {};
       const now = Date.now();
-      const payload = { graderId, gradingTaskId: task, startedAt: new Date(now - 8000).toISOString(), finishedAt: new Date(now).toISOString(), duration: 8, kind: 'review', status: 'approved',
-        name, userId, cardId: id, side: 'none' };   // fields as in admin's own POST /grades/review (DevTools Dec 22, Ahri 793a0009…)
-      for (const k of REVIEW_FROM_CARD) if (k in rec) payload[k] = rec[k];   // only fields the card really has — sending made-up ones (e.g. V1 label urls, endYear) breaks admin's insert
-      const want = String(body.sport || '').trim(); if (want) payload.sport = want;   // the card still reads the old sport until this approval saves it
-      if (isCt) {   // card type step approval (Dec 21 payload): verified flags on, card set id from the card type
+      const alias = { setId: c.setId ?? c.gradingSetId, subsetId: c.subsetId ?? c.gradingSubsetId, parallelId: c.parallelId ?? c.gradingParallelId, cardTypeId: c.cardTypeId ?? c.gradingCardTypeId };
+      let payload;
+      if (isCt) {
+        const task = UUID.test(taskIn) ? taskIn : '';
+        if (!task) { results.push({ id, ok: false, error: 'No card type task' }); continue; }
+        payload = { status: 'approved', kind: 'review', name: R.name, graderId, userId: R.userId, gradingTaskId: task, cardId: id,
+          startedAt: new Date(now - 8000).toISOString(), finishedAt: new Date(now).toISOString(), duration: 8 };
+        for (const k of REVIEW_KEYS) if (!(k in payload) && !CT_SKIP.test(k)) { const v = c[k] !== undefined ? c[k] : alias[k]; if (v !== undefined) payload[k] = v; }
         Object.assign(payload, { isSetVerified: true, isInsertVerified: true, isCardTypeVerified: true, isParallelVerified: true });
-        try { const ctUrl = envv('CATEGORY_CARD_READ_URL', `${API}/card_types/{id}`).replace(/\{id\}/g, rec.cardTypeId); const g3 = await adminCall(m, ctUrl, { method: 'GET' }); let t3 = null; try { t3 = JSON.parse(await g3.text()); } catch {} if (t3 && t3.data && !t3.id) t3 = t3.data; if (t3) payload.cardSetId = t3.cardSetId ?? null; } catch {}
+        try { const t3 = unwrap(await getJson(m, `/card_types/${payload.cardTypeId}`)); if (t3) payload.cardSetId = t3.cardSetId ?? null; } catch {}
+      } else {
+        const review = tasks[0];
+        const task = (review && review.id) || (UUID.test(taskIn) ? taskIn : '');
+        if (!task) { results.push({ id, ok: false, error: 'This card has no review task' }); continue; }
+        const last = lastGrade(tasks);
+        const fixed = { status: 'approved', kind: 'review', name: R.name, graderId, userId: R.userId, gradingTaskId: task, cardId: id,
+          startedAt: new Date(now - 8000).toISOString(), finishedAt: new Date(now).toISOString(), duration: 8 };
+        payload = {};
+        for (const k of REVIEW_KEYS) {
+          payload[k] = k in fixed ? fixed[k] : k in links ? links[k] : c[k] !== undefined ? c[k] : alias[k] !== undefined ? alias[k] : last[k] !== undefined ? last[k] : null;
+        }
+        if (payload.side == null) payload.side = 'none';
       }
-      if (body.dryRun) { results.push({ id, ok: true, dryRun: true, request: { method: 'POST', url, body: `{${isCt ? 'card type' : 'review'} grade: task ${task.slice(0, 8)}…, sport "${payload.sport}", status approved}` } }); continue; }
+      if (want) payload.sport = want;   // the card still reads the old sport until this approval saves it
+      if (body.dryRun) { results.push({ id, ok: true, dryRun: true, request: { method: 'POST', url, body: `{${isCt ? 'card type' : 'review'} grade: ${Object.keys(payload).length} fields, task ${String(payload.gradingTaskId).slice(0, 8)}…, sport "${payload.sport}", status approved}` } }); continue; }
       const r = await adminCall(m, url, { method: 'POST', body: JSON.stringify(payload) });
       const t = await r.text(); steps.push(`POST ${url.replace(API, '')} → ${r.status}`);
       let out = null; try { out = JSON.parse(t); } catch {}
       let ok = r.ok && (!out || out.status === undefined || out.status === 'approved');
       let after, err = ok ? undefined : errText(r.status, t);
-      if (ok && want && !isCt) {   // the review approval is what writes the new data onto the card — confirm it stuck
-        try { const g2 = await adminCall(m, getUrl(id), { method: 'GET' }); let r2 = null; try { r2 = JSON.parse(await g2.text()); } catch {} if (r2 && r2.data && !r2.id) r2 = r2.data; after = r2 && r2.sport; steps.push(`card sport → ${after}`); } catch {}
+      if (ok && want && !isCt) {   // the review approval writes the new data onto the card — confirm it stuck (TAG-BOT re-reads with short waits)
+        for (const wait of [600, 1500, 3000]) { await new Promise((z) => setTimeout(z, wait)); after = await readSport(m, id); if (after === want) break; }
+        steps.push(`card sport → ${after}`);
         if (after !== undefined && after !== want) { ok = false; err = `Review approved (grade ${out && out.id ? String(out.id).slice(0, 8) + '…' : 'saved'}) but card sport is still "${after}"`; }
       }
       results.push({ id, ok, status: r.status, after, step: steps.join(' · '), gradeId: out && out.id, error: err });

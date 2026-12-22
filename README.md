@@ -183,3 +183,14 @@ v1.8.4 — from the first live run (Calm Rune 8AC004397494): admin sign-in and c
 v1.8.5 — Approvals (steps 3 and 5) got HTTP 500 from admin's database on Blade Dancer. They now send only fields the card record actually has (they were also sending blank made-up fields like V1 label/slab URLs and endYear). Admin's HTML error pages are now shown as the actual database reason instead of the first 200 characters of SQL.
 
 v1.8.6 — Clean runs with all 5 steps ticked: each step skips work that's already done. Set/card type skip if already on the sport; Approve card type runs only if the card type changes now, the card isn't on the sport yet, or it isn't approved; Publish skips cards already on the sport with a slab image (or published this session); Approve review runs only if the card isn't on the sport yet or isn't approved. Approve review is skipped for a card whose Publish failed. The plan shows 'N already done (skipped)'. Demo mode now uses the same bookkeeping (tested: full run then re-run = nothing to do).
+
+v1.8.7 — Publish keeps the new slab image links admin returns (same as TAG-BOT's grade save).
+
+v1.8.8 — Blade Dancer errors: (1) Approve card type no longer sends label/slab image fields (card_type_grades has no such columns). (2) Approve review reads the full card (/cards/{id}) to fill fields the short /admin/v1 record lacks, e.g. slabKind (NOT NULL on cards); raw cards default to slabKind raw if still missing, pre-graded cards stop with a clear message.
+
+v1.9.0 — Steps 4 and 5 ported from TAG-BOT (arena-tag-mcp lib/admin.ts regenerateImages / approveReview / fullCard), which approves reviews live:
+- reads the card with GET /cards/{id} and fills missing fields (slabKind, label names…) from the card's last review grade (GET /grading_tasks?where=card_id=…)
+- labels → slab images with the same card; links converted to assets.arenaclub.com, V2 label/slab = label/slab, labelVersion kept; links saved with PATCH /cards/{id} (CATEGORY_SAVE_IMAGE_LINKS=false turns off) and passed to step 5
+- Approve review sends TAG-BOT's exact 65 review-page fields (fixed → new links → card → set/subset/parallel/card type aliases → last review grade → null), review task looked up from grading_tasks, grader looked up from /users/{userId}/grader
+- Approve card type drops image/slab/label fields (card_type_grades has none)
+- after approving, re-reads the card up to 3 times to confirm the sport

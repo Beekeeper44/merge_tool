@@ -3640,7 +3640,7 @@ async function ctRunJobs(jobs, dry) {
           if (isDemo()) d = { results: chunk.map((j) => ({ id: j.id, ok: true, after: ct.plan.sport })) };   // demo: same bookkeeping as a real run
           else {
           const payload = kind === 'review_approve' || kind === 'ct_approve'
-            ? { kind, items: chunk.map((j) => ({ cardId: j.id, reviewTaskId: j.task })), sport: ct.plan.sport, dryRun: dry, pin }
+            ? { kind, items: chunk.map((j) => ({ cardId: j.id, reviewTaskId: j.task, links: (ct.links && ct.links[j.id]) || undefined })), sport: ct.plan.sport, dryRun: dry, pin }
             : { kind, ids: chunk.map((j) => j.id), sport: ct.plan.sport, dryRun: dry, check: dry && i === 0, pin };
           const r = await fetch('/api/admin-category', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
           d = await r.json().catch(() => ({}));
@@ -3653,7 +3653,7 @@ async function ctRunJobs(jobs, dry) {
             if (!dry && x.ok && kind === 'set') ct.cards.forEach((r) => { if (r.SET_UUID === x.id) r.SET_SPORT = ct.plan.sport; });
             if (!dry && x.ok && kind === 'card_type') ct.cards.forEach((r) => { if (r.CARD_TYPE_UUID === x.id) r.SPORT = ct.plan.sport; });
             if (!dry && x.ok && kind === 'ct_approve') ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.CARD_TYPE_TASK_STATUS = 'approved'; r.CARD_TYPE_APPROVED = true; } });
-            if (!dry && x.ok && kind === 'card_publish') ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.NEW_SLAB = true; r.NEEDS_PUBLISH = false; } });
+            if (!dry && x.ok && kind === 'card_publish') { if (x.links) { ct.links = ct.links || {}; ct.links[x.id] = x.links; } ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.NEW_SLAB = true; r.NEEDS_PUBLISH = false; if (x.links && x.links.frontSlabPictureUrl) { r.FRONT_SLAB_PICTURE_URL = x.links.frontSlabPictureUrl; r.BACK_SLAB_PICTURE_URL = x.links.backSlabPictureUrl || r.BACK_SLAB_PICTURE_URL; } } }); }
             if (!dry && x.ok && kind === 'review_approve') ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.REVIEW_TASK_STATUS = 'approved'; r.REVIEW_APPROVED = true; r.CARD_SPORT = x.after || ct.plan.sport; } });
             if (!dry) ct.log.push({ at: new Date().toISOString(), by: (auth.user && auth.user.email) || '', kind, id: x.id, label: j.label, sport: ct.plan.sport, ok: x.ok, status: x.status || '', error: x.error || '' });
           });
