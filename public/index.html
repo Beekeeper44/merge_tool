@@ -3352,7 +3352,9 @@ const CT_STEPS = [
 ];
 function ctJobsTxt() {
   const j = ctJobs();
-  return CT_STEPS.filter(([k, opt]) => !opt || ct[opt]).map(([k, , n]) => `${j.filter((x) => x.kind === k).length} ${n}`).join(' · ');
+  const sel = ct.cards.filter((c) => ct.picked.has(ctKey(c)) && c.CARD_ID);
+  const done = sel.filter((c) => !j.some((x) => x.id === c.CARD_ID || x.id === c.CARD_TYPE_UUID)).length;
+  return CT_STEPS.filter(([k, opt]) => !opt || ct[opt]).map(([k, , n]) => `${j.filter((x) => x.kind === k).length} ${n}`).join(' · ') + (done ? ` · ${done} already done (skipped)` : '');
 }
 function ctJobs() {
   const rows = ct.cards.filter((c) => ct.picked.has(ctKey(c)));
@@ -3362,11 +3364,15 @@ function ctJobs() {
     .map((c) => ({ kind: 'set', id: c.SET_UUID, label: `${c.SET_CODE} ${String(c.SET_NAME || '').trim()}` })) : [];
   const types = uniq(rows.filter((c) => c.SPORT !== ct.target), 'CARD_TYPE_UUID')
     .map((c) => ({ kind: 'card_type', id: c.CARD_TYPE_UUID, set: c.SET_UUID, label: `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}` }));
-  const ctAppr = ct.optCtAppr ? rows.filter((c) => c.CARD_ID && c.CARD_TYPE_TASK_ID)
+  // Clean re-runs: every step skips work that is already done, so ticking 1–5 on any card is safe.
+  const slab = (c) => !!c.FRONT_SLAB_PICTURE_URL || c.NEW_SLAB === true;
+  const cardOk = (c) => c.CARD_SPORT === ct.target;                       // card carries the new sport (saved by step 5)
+  const typeNow = new Set(types.map((t) => t.id));                         // card types changing in this run
+  const ctAppr = ct.optCtAppr ? rows.filter((c) => c.CARD_ID && c.CARD_TYPE_TASK_ID && (typeNow.has(c.CARD_TYPE_UUID) || !cardOk(c) || !c.CARD_TYPE_APPROVED))
     .map((c) => ({ kind: 'ct_approve', id: c.CARD_ID, task: c.CARD_TYPE_TASK_ID, ct: c.CARD_TYPE_UUID, label: lab(c) })) : [];
-  const pubs = ct.optPublish ? rows.filter((c) => c.CARD_ID && (c.CARD_SPORT == null || c.CARD_SPORT !== ct.target))
+  const pubs = ct.optPublish ? rows.filter((c) => c.CARD_ID && c.NEW_SLAB !== true && (!cardOk(c) || !slab(c)))
     .map((c) => ({ kind: 'card_publish', id: c.CARD_ID, ct: c.CARD_TYPE_UUID, label: lab(c) })) : [];
-  const appr = ct.optApprove ? rows.filter((c) => c.CARD_ID && c.REVIEW_TASK_ID)
+  const appr = ct.optApprove ? rows.filter((c) => c.CARD_ID && c.REVIEW_TASK_ID && (!cardOk(c) || !c.REVIEW_APPROVED))
     .map((c) => ({ kind: 'review_approve', id: c.CARD_ID, task: c.REVIEW_TASK_ID, ct: c.CARD_TYPE_UUID, label: lab(c) })) : [];
   return [...sets, ...types, ...ctAppr, ...pubs, ...appr];
 }
@@ -3606,7 +3612,7 @@ async function ctStart(dry) {
   if (!ct.target) return toast('Pick a sport first');
   const jobs = ctJobs();
   if (!ct.picked.size) return toast('Select card types first (tick boxes or SELECT NEXT 10 / 100 / 200)', 3000);
-  if (!jobs.length) return toast(`Nothing to do — selected cards are already ${ct.target}${ct.optApprove ? '' : ' (tick approve review to approve them)'}`, 3000);
+  if (!jobs.length) return toast(`Nothing to do — selected cards are already finished on ${ct.target} (sport, slab image and review approval)`, 3500);
   if (!dry) {
     const nS = jobs.filter((j) => j.kind === 'set').length;
     if (!confirm(`In admin, for ${ct.picked.size} selected cards:\n\n• ${ctJobsTxt().split(' · ').join('\n• ')}\n\nsport → "${ct.target}". Continue?`)) return;
@@ -3623,19 +3629,23 @@ async function ctRunJobs(jobs, dry) {
     let list = jobs.filter((j) => j.kind === kind && !j.status);
     if (!dry && kind === 'card_type') list.filter((j) => failedSets.has(j.set)).forEach((j) => { j.status = 'err'; j.error = 'skipped: its set did not change'; });
     if (!dry && kind !== 'card_type' && kind !== 'set') list.filter((j) => failedTypes.has(j.ct)).forEach((j) => { j.status = 'err'; j.error = 'skipped: its card type did not change'; });
+    if (!dry && kind === 'review_approve') { const badPub = new Set(jobs.filter((j) => j.kind === 'card_publish' && j.status === 'err').map((j) => j.id)); list.filter((j) => badPub.has(j.id)).forEach((j) => { j.status = 'err'; j.error = 'skipped: publish failed for this card'; }); }
     list = list.filter((j) => !j.status);
     const size = kind === 'card_type' || kind === 'set' ? 25 : 5;
     for (let i = 0; i < list.length; i += size) {
       const chunk = list.slice(i, i + size);
       try {
-        if (isDemo()) chunk.forEach((j) => (j.status = 'ok'));
-        else {
+        {
+          let d;
+          if (isDemo()) d = { results: chunk.map((j) => ({ id: j.id, ok: true, after: ct.plan.sport })) };   // demo: same bookkeeping as a real run
+          else {
           const payload = kind === 'review_approve' || kind === 'ct_approve'
             ? { kind, items: chunk.map((j) => ({ cardId: j.id, reviewTaskId: j.task })), sport: ct.plan.sport, dryRun: dry, pin }
             : { kind, ids: chunk.map((j) => j.id), sport: ct.plan.sport, dryRun: dry, check: dry && i === 0, pin };
           const r = await fetch('/api/admin-category', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-          const d = await r.json().catch(() => ({}));
+          d = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+          }
           if (d.results && d.results[0] && d.results[0].request) { const q = d.results[0].request; ct.plan.samples = ct.plan.samples || {}; ct.plan.samples[kind] = ct.plan.samples[kind] || `${q.method} ${q.url}  ${q.body}`; }
           (d.results || []).forEach((x) => {
             const j = chunk.find((y) => y.id === x.id); if (!j) return;
@@ -3643,8 +3653,8 @@ async function ctRunJobs(jobs, dry) {
             if (!dry && x.ok && kind === 'set') ct.cards.forEach((r) => { if (r.SET_UUID === x.id) r.SET_SPORT = ct.plan.sport; });
             if (!dry && x.ok && kind === 'card_type') ct.cards.forEach((r) => { if (r.CARD_TYPE_UUID === x.id) r.SPORT = ct.plan.sport; });
             if (!dry && x.ok && kind === 'ct_approve') ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.CARD_TYPE_TASK_STATUS = 'approved'; r.CARD_TYPE_APPROVED = true; } });
-            if (!dry && x.ok && kind === 'card_publish') ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.CARD_SPORT = ct.plan.sport; r.NEEDS_PUBLISH = false; } });
-            if (!dry && x.ok && kind === 'review_approve') ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.REVIEW_TASK_STATUS = 'approved'; r.REVIEW_APPROVED = true; } });
+            if (!dry && x.ok && kind === 'card_publish') ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.NEW_SLAB = true; r.NEEDS_PUBLISH = false; } });
+            if (!dry && x.ok && kind === 'review_approve') ct.cards.forEach((r) => { if (r.CARD_ID === x.id) { r.REVIEW_TASK_STATUS = 'approved'; r.REVIEW_APPROVED = true; r.CARD_SPORT = x.after || ct.plan.sport; } });
             if (!dry) ct.log.push({ at: new Date().toISOString(), by: (auth.user && auth.user.email) || '', kind, id: x.id, label: j.label, sport: ct.plan.sport, ok: x.ok, status: x.status || '', error: x.error || '' });
           });
         }
