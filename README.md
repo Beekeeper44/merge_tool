@@ -194,3 +194,5 @@ v1.9.0 — Steps 4 and 5 ported from TAG-BOT (arena-tag-mcp lib/admin.ts regener
 - Approve review sends TAG-BOT's exact 65 review-page fields (fixed → new links → card → set/subset/parallel/card type aliases → last review grade → null), review task looked up from grading_tasks, grader looked up from /users/{userId}/grader
 - Approve card type drops image/slab/label fields (card_type_grades has none)
 - after approving, re-reads the card up to 3 times to confirm the sport
+
+v1.9.1 — Approve card type sends only fields that exist as columns in admin's card_type_grades table (73 columns, read from the Snowflake mirror ADMIN.CARD_TYPE_GRADES). Fixes HTTP 500 'column back_picture_url … does not exist'.

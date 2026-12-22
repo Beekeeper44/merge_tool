@@ -203,7 +203,9 @@ const REVIEW_KEYS = [
   'startedAt', 'status', 'subsetId', 'surface', 'team', 'userId', 'year',
 ];
 // Card type approval (step 3) — card_type_grades has no image / slab columns
-const CT_SKIP = /(Label|Slab|Trimmed|Print|Auto)PictureUrl$|^(labelVersion|slabKind|gradingReport|side)$/;
+// Exact columns of ADMIN.CARD_TYPE_GRADES (Snowflake mirror, Dec 22) — only these go in a card type approval
+const CT_COLS = new Set(["graderId", "gradingTaskId", "startedAt", "finishedAt", "tags", "duration", "kind", "expectedScore", "cardTypeId", "setId", "subsetId", "isRookie", "isRelic", "isShortPrint", "isSuperShortPrint", "subset", "insert", "searchBrand", "labelPlayerName", "labelSetName", "labelParallel", "brand", "endYear", "gradingCompany", "parallelName", "parallelNumber", "parallelTotal", "playerName", "setName", "setNumber", "sport", "team", "year", "parallelId", "overall", "surface", "corners", "edges", "centering", "signature", "rarity", "isFullArt", "design", "holo", "promo", "edition", "isVerified", "isSetVerified", "isInsertVerified", "isCardTypeVerified", "isParallelVerified", "cardSetId", "notes", "status", "verificationDuration", "name", "userId", "cardId", "expectedAccuracy", "side", "frontPictureId", "backPictureId", "language", "parallelid"]);
+const CT_SKIP = { test: (k) => !CT_COLS.has(k) };
 async function approveReviews(req, res, me, body, step) {
   const isCt = step === 'card_type';
   const m = authMode();
@@ -230,9 +232,11 @@ async function approveReviews(req, res, me, body, step) {
         if (!task) { results.push({ id, ok: false, error: 'No card type task' }); continue; }
         payload = { status: 'approved', kind: 'review', name: R.name, graderId, userId: R.userId, gradingTaskId: task, cardId: id,
           startedAt: new Date(now - 8000).toISOString(), finishedAt: new Date(now).toISOString(), duration: 8 };
-        for (const k of REVIEW_KEYS) if (!(k in payload) && !CT_SKIP.test(k)) { const v = c[k] !== undefined ? c[k] : alias[k]; if (v !== undefined) payload[k] = v; }
+        for (const k of CT_COLS) if (!(k in payload)) { const v = c[k] !== undefined ? c[k] : alias[k]; if (v !== undefined) payload[k] = v; }
+        if (payload.side == null) payload.side = 'none';
         Object.assign(payload, { isSetVerified: true, isInsertVerified: true, isCardTypeVerified: true, isParallelVerified: true });
         try { const t3 = unwrap(await getJson(m, `/card_types/${payload.cardTypeId}`)); if (t3) payload.cardSetId = t3.cardSetId ?? null; } catch {}
+        for (const k of Object.keys(payload)) if (!CT_COLS.has(k)) delete payload[k];   // never send a field the table doesn't have
       } else {
         const review = tasks[0];
         const task = (review && review.id) || (UUID.test(taskIn) ? taskIn : '');
