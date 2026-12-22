@@ -84,6 +84,14 @@ async function adminCall(m, url, opts) {
   return r;
 }
 
+// Who the approvals are credited to. Defaults are Alan's own admin IDs from his DevTools captures (Dec 21–22);
+// Vercel env vars override them (set them if someone else runs approvals).
+const reviewer = (me) => ({
+  graderId: envv('CATEGORY_REVIEW_GRADER_ID', 'bb79c574-5319-4368-88d3-67d75a73b6d2'),
+  userId: envv('CATEGORY_REVIEW_USER_ID', '2290bf05-5cae-4a26-89a8-1c1360166c7f'),
+  name: envv('CATEGORY_REVIEW_NAME', 'Alan Bailey'),
+});
+
 // Publish the card type's sport onto each card, like the review page's "Publish New Data"
 const LABEL_BLANK = ['frontLabelPictureUrl', 'backLabelPictureUrl', 'frontPrintLabelPictureUrl', 'backPrintLabelPictureUrl', 'frontAutoLabelPictureUrl', 'backAutoLabelPictureUrl',
   'frontV2LabelPictureUrl', 'backV2LabelPictureUrl', 'frontSlabPictureUrl', 'backSlabPictureUrl', 'frontV2SlabPictureUrl', 'backV2SlabPictureUrl'];
@@ -127,9 +135,12 @@ async function publishCards(req, res, me, ids, sport, body) {
       if (r.ok) {   // read back to confirm the card now carries the sport
         try { const g2 = await adminCall(m, getUrl(id), { method: 'GET' }); let r2 = null; try { r2 = JSON.parse(await g2.text()); } catch {} if (r2 && r2.data && !r2.id) r2 = r2.data; after = r2 && r2.sport; steps.push(`check → ${after}`); } catch {}
       }
-      const ok = r.ok && (after === undefined || after === sport);
-      results.push({ id, ok, status: r.status, before, after, step: steps.join(' · '),
-        error: ok ? undefined : r.ok ? `Published but card sport is "${after}"` : `HTTP ${r.status}: ${t.replace(/\s+/g, ' ').slice(0, 200)}` });
+      // Live test Dec 22 (Calm Rune 8AC004397494): generate_slab_images returns OK but does not save sport on the card —
+      // the card picks up the new sport when the review is approved (step 5). So Publish passes on HTTP OK and just notes the sport.
+      const ok = r.ok;
+      if (ok && after !== undefined && after !== sport) steps.push(`card sport saves at step 5 (Approve review)`);
+      results.push({ id, ok, status: r.status, before, after, note: ok && after !== sport ? 'Images rebuilt. Card sport saves when the review is approved (step 5).' : undefined, step: steps.join(' · '),
+        error: ok ? undefined : `HTTP ${r.status}: ${t.replace(/\s+/g, ' ').slice(0, 200)}` });
     } catch (e) { results.push({ id, ok: false, step: steps.join(' · '), error: String(e.message || e) }); }
   }
   const real = results.filter((x) => !x.dryRun && x.status);
@@ -149,7 +160,7 @@ const REVIEW_FROM_CARD = ['cardTypeId', 'overall', 'centering', 'corners', 'edge
 async function approveReviews(req, res, me, body, step) {
   const isCt = step === 'card_type';
   const m = authMode();
-  const graderId = envv('CATEGORY_REVIEW_GRADER_ID'), userId = envv('CATEGORY_REVIEW_USER_ID'), name = envv('CATEGORY_REVIEW_NAME', me.name || '');
+  const { graderId, userId, name } = reviewer(me);
   const getUrl = (id) => envv('CATEGORY_CARD_GET_URL', `${API}/admin/v1/cards/{id}`).replace(/\{id\}/g, encodeURIComponent(id));
   const url = isCt ? envv('CATEGORY_CT_APPROVE_URL', `${API}/grades/card_type`) : envv('CATEGORY_REVIEW_URL', `${API}/grades/review`);
   const items = (Array.isArray(body.items) ? body.items : []).slice(0, 10);
@@ -170,6 +181,7 @@ async function approveReviews(req, res, me, body, step) {
       const payload = { graderId, gradingTaskId: task, startedAt: new Date(now - 8000).toISOString(), finishedAt: new Date(now).toISOString(), duration: 8, kind: 'review', status: 'approved',
         name, userId, cardId: id, side: 'none' };   // fields as in admin's own POST /grades/review (DevTools Dec 22, Ahri 793a0009…)
       for (const k of REVIEW_FROM_CARD) payload[k] = k in rec ? rec[k] : null;
+      const want = String(body.sport || '').trim(); if (want) payload.sport = want;   // the card still reads the old sport until this approval saves it
       if (isCt) {   // card type step approval (Dec 21 payload): verified flags on, card set id from the card type
         Object.assign(payload, { isSetVerified: true, isInsertVerified: true, isCardTypeVerified: true, isParallelVerified: true });
         try { const ctUrl = envv('CATEGORY_CARD_READ_URL', `${API}/card_types/{id}`).replace(/\{id\}/g, rec.cardTypeId); const g3 = await adminCall(m, ctUrl, { method: 'GET' }); let t3 = null; try { t3 = JSON.parse(await g3.text()); } catch {} if (t3 && t3.data && !t3.id) t3 = t3.data; if (t3) payload.cardSetId = t3.cardSetId ?? null; } catch {}
@@ -178,8 +190,13 @@ async function approveReviews(req, res, me, body, step) {
       const r = await adminCall(m, url, { method: 'POST', body: JSON.stringify(payload) });
       const t = await r.text(); steps.push(`POST ${url.replace(API, '')} → ${r.status}`);
       let out = null; try { out = JSON.parse(t); } catch {}
-      const ok = r.ok && (!out || out.status === undefined || out.status === 'approved');
-      results.push({ id, ok, status: r.status, step: steps.join(' · '), gradeId: out && out.id, error: ok ? undefined : `HTTP ${r.status}: ${t.replace(/\s+/g, ' ').slice(0, 200)}` });
+      let ok = r.ok && (!out || out.status === undefined || out.status === 'approved');
+      let after, err = ok ? undefined : `HTTP ${r.status}: ${t.replace(/\s+/g, ' ').slice(0, 200)}`;
+      if (ok && want && !isCt) {   // the review approval is what writes the new data onto the card — confirm it stuck
+        try { const g2 = await adminCall(m, getUrl(id), { method: 'GET' }); let r2 = null; try { r2 = JSON.parse(await g2.text()); } catch {} if (r2 && r2.data && !r2.id) r2 = r2.data; after = r2 && r2.sport; steps.push(`card sport → ${after}`); } catch {}
+        if (after !== undefined && after !== want) { ok = false; err = `Review approved (grade ${out && out.id ? String(out.id).slice(0, 8) + '…' : 'saved'}) but card sport is still "${after}"`; }
+      }
+      results.push({ id, ok, status: r.status, after, step: steps.join(' · '), gradeId: out && out.id, error: err });
     } catch (e) { results.push({ id, ok: false, step: steps.join(' · '), error: String(e.message || e) }); }
   }
   const real = results.filter((x) => !x.dryRun && x.status);
@@ -200,7 +217,7 @@ module.exports = async (req, res) => {
     }
     if (req.query.config) {
       const m = authMode();
-      return res.status(200).json({ review: !!envv('CATEGORY_REVIEW_GRADER_ID'), auth: m.have, via: m.useST ? 'supertokens' : m.token ? 'token' : m.cookie ? 'cookie' : 'none', set: call('set'), card: call('card_type') });
+      return res.status(200).json({ review: !!reviewer(me).graderId, auth: m.have, via: m.useST ? 'supertokens' : m.token ? 'token' : m.cookie ? 'cookie' : 'none', set: call('set'), card: call('card_type') });
     }
     const tile = TILES[req.query.tile || 'riftbound'];
     if (!tile) return res.status(400).json({ error: 'Unknown tile' });

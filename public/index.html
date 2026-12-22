@@ -3631,7 +3631,7 @@ async function ctRunJobs(jobs, dry) {
         if (isDemo()) chunk.forEach((j) => (j.status = 'ok'));
         else {
           const payload = kind === 'review_approve' || kind === 'ct_approve'
-            ? { kind, items: chunk.map((j) => ({ cardId: j.id, reviewTaskId: j.task })), dryRun: dry, pin }
+            ? { kind, items: chunk.map((j) => ({ cardId: j.id, reviewTaskId: j.task })), sport: ct.plan.sport, dryRun: dry, pin }
             : { kind, ids: chunk.map((j) => j.id), sport: ct.plan.sport, dryRun: dry, check: dry && i === 0, pin };
           const r = await fetch('/api/admin-category', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
           const d = await r.json().catch(() => ({}));
