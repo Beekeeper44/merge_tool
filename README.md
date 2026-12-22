@@ -150,3 +150,5 @@ v1.5.1 — Table view also uses the slab photos (FRONT/BACK_SLAB_PICTURE_URL) wh
 v1.5.2 — Table view has a Grades column like TAG-BOT: overall in a box with the grading company (AC / PSA …), then Centering, Corners, Edges, Surface (and Auto when present). Card view already shows the full Centering / Corners / Edges / Surface / Overall boxes.
 
 v1.5.3 — Grader filter (Arena Club, PSA, BGS, SGC, CGC… or Not graded) next to Link / Insert / Sport / Card type / Review; works in card and table views and with SELECT NEXT.
+
+v1.6.0 — Merge Category lists **cards**, one row/tile per card (each with its own grades, slab photos, AC, order, card type + review task status and admin link), instead of one per card type. Selecting cards still changes their **card type's** sport: the app runs each card type once, even when several selected cards share it, and every card on that card type flips to the new sport on screen. Counts read "N cards selected → M card types will change". Needs 50328 = the one-row-per-card query in chat (1,729 cards / 543 card types on Dec 22).

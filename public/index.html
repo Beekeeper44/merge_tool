@@ -3141,7 +3141,7 @@ document.addEventListener('click', (e) => {
 
 // ---------------- MERGE CATEGORY (change sport on sets + card types) ----------------
 const CT_SPORTS = ['riftbound','baseball','basketball','football','soccer','hockey','pokemon','yugioh','one_piece','magic','digimon','dragon_ball','disney','marvel','dc','star_wars','star_trek','garbage_pail_kids','metazoo','wrestling','racing','combat','boxing','golf','tennis','media','multi_sport','other'];
-const CT_TILES = { riftbound: { name: 'RIFTBOUND', desc: 'Riftbound + Neverrift card types · Metabase 50328', suggest: 'riftbound' } };
+const CT_TILES = { riftbound: { name: 'RIFTBOUND', desc: 'Riftbound + Neverrift cards · Metabase 50328', suggest: 'riftbound' } };
 const CT_DEMO = {
   sets: [
     { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SET_NAME: '2026 Riftbound League of Legends  ', YEAR: 2026, SPORT: 'other', SUBSETS: 4, CARD_TYPES: 445, NAME_ISSUE: 'Extra spaces in name' },
@@ -3152,11 +3152,11 @@ const CT_DEMO = {
     { SET_CODE: 'TCG NVRFT 2024', SET_UUID: 'b29d5f2e-abfc-416d-911b-96f571ee9312', SET_NAME: '2024 Neverrift EN', YEAR: 2024, SPORT: 'other', SUBSETS: 1, CARD_TYPES: 1 },
   ],
   cards: [
-    { SET_CODE: 'RB CS 2026', SET_UUID: '7f791abd-94ac-4683-9550-6dc8671a15ca', SUBSET_NAME: 'Lunar Revel Bundle', CARD_TYPE_UUID: '9d4d03a1-451d-4c95-872c-69b18d3c06ac', SET_NUMBER: '195a', CARD_NAME: 'Blade Dancer', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/grades/card_type/demo?returnUrl=%2Fgrades%2Freview%2Fdemo&review=admin', LINK_TYPE: 'Card type + review', AC_NUMBER: 4396939, CARDS_TOTAL: 7, CARD_TYPE_TASK_STATUS: 'reviewer_override', CARD_TYPE_APPROVED: true, REVIEW_TASK_STATUS: 'approved', REVIEW_APPROVED: true, GRADING_COMPANY: 'arena_club', OVERALL: 10, CENTERING: 10, CORNERS: 10, EDGES: 9.5, SURFACE: 10, CARD_STATUS: 'vaulted', ORDER_NUMBER: 22811164, ESTIMATED_VALUE: 370, TAG: null, SET_NAME: '2026 Riftbound League of Legends CS' },
-    { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: '3d0da639-008a-4b2c-a09c-7aefd59bd677', SET_NUMBER: 'R01a', CARD_NAME: 'Fury Rune', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/grades/card_type/demo2', LINK_TYPE: 'Card type task', AC_NUMBER: 4344655, CARDS_TOTAL: 1, CARD_TYPE_TASK_STATUS: 'approved', CARD_TYPE_APPROVED: true, REVIEW_TASK_STATUS: 'queued', REVIEW_APPROVED: false, GRADING_COMPANY: 'psa', OVERALL: 9, CARD_STATUS: 'shipped', ORDER_NUMBER: 22811165, SET_NAME: '2026 Riftbound League of Legends' },
-    { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: '71b1c587-5fd1-4cd7-91b3-e931a7592444', SET_NUMBER: 'R04a', CARD_NAME: 'Body Rune', SPORT: 'other' },
-    { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: 'f6038bfc-d46d-46bf-9e7f-7c4c49e98605', SET_NUMBER: '020a', CARD_NAME: 'Draven', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/orders/demo/cards/demo', LINK_TYPE: 'Order card', AC_NUMBER: 4407019, CARDS_TOTAL: 3 },
-    { SET_CODE: 'RB EN 2025', SET_UUID: '13000876-d78e-454a-a787-3e4d82bd6476', SUBSET_NAME: 'Origins', CARD_TYPE_UUID: '2b1e9a6c-8f3d-4c71-9a55-0d6e1f2a3b4c', SET_NUMBER: '001', CARD_NAME: 'Jinx', SPORT: 'other' },
+    { CARD_ID: 'demo-card-1', SET_CODE: 'RB CS 2026', SET_UUID: '7f791abd-94ac-4683-9550-6dc8671a15ca', SUBSET_NAME: 'Lunar Revel Bundle', CARD_TYPE_UUID: '9d4d03a1-451d-4c95-872c-69b18d3c06ac', SET_NUMBER: '195a', CARD_NAME: 'Blade Dancer', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/grades/card_type/demo?returnUrl=%2Fgrades%2Freview%2Fdemo&review=admin', LINK_TYPE: 'Card type + review', AC_NUMBER: 4396939, CARDS_TOTAL: 7, CARD_TYPE_TASK_STATUS: 'reviewer_override', CARD_TYPE_APPROVED: true, REVIEW_TASK_STATUS: 'approved', REVIEW_APPROVED: true, GRADING_COMPANY: 'arena_club', OVERALL: 10, CENTERING: 10, CORNERS: 10, EDGES: 9.5, SURFACE: 10, CARD_STATUS: 'vaulted', ORDER_NUMBER: 22811164, ESTIMATED_VALUE: 370, TAG: null, SET_NAME: '2026 Riftbound League of Legends CS' },
+    { CARD_ID: 'demo-card-2', SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: '3d0da639-008a-4b2c-a09c-7aefd59bd677', SET_NUMBER: 'R01a', CARD_NAME: 'Fury Rune', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/grades/card_type/demo2', LINK_TYPE: 'Card type task', AC_NUMBER: 4344655, CARDS_TOTAL: 1, CARD_TYPE_TASK_STATUS: 'approved', CARD_TYPE_APPROVED: true, REVIEW_TASK_STATUS: 'queued', REVIEW_APPROVED: false, GRADING_COMPANY: 'psa', OVERALL: 9, CARD_STATUS: 'shipped', ORDER_NUMBER: 22811165, SET_NAME: '2026 Riftbound League of Legends' },
+    { CARD_ID: 'demo-card-3', SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: '71b1c587-5fd1-4cd7-91b3-e931a7592444', SET_NUMBER: 'R04a', CARD_NAME: 'Body Rune', SPORT: 'other' },
+    { CARD_ID: 'demo-card-4', SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SUBSET_NAME: ' Spiritforged', CARD_TYPE_UUID: 'f6038bfc-d46d-46bf-9e7f-7c4c49e98605', SET_NUMBER: '020a', CARD_NAME: 'Draven', SPORT: 'other', CARD_TYPE_ADMIN_URL: 'https://admin.arenaclub.com/orders/demo/cards/demo', LINK_TYPE: 'Order card', AC_NUMBER: 4407019, CARDS_TOTAL: 3 },
+    { CARD_ID: 'demo-card-5', SET_CODE: 'RB EN 2025', SET_UUID: '13000876-d78e-454a-a787-3e4d82bd6476', SUBSET_NAME: 'Origins', CARD_TYPE_UUID: '2b1e9a6c-8f3d-4c71-9a55-0d6e1f2a3b4c', SET_NUMBER: '001', CARD_NAME: 'Jinx', SPORT: 'other' },
   ],
 };
 const ct = { tile: 'riftbound', tab: 'cards', sets: [], cards: [], sel: new Set(), target: '', incCards: true, q: '', picked: new Set(), fLink: '', fSub: '', fSport: '', fCt: '', fRv: '', fGc: '', layout: (read('merge:ctlayout') || 'grid'), gridMax: 120, plan: null, running: false, loaded: null, cfg: null, log: [] };
@@ -3196,6 +3196,7 @@ async function ctLoad(fresh) {
     ctRender();
   } catch (e) { $('ctApp').innerHTML = `<div class="msg">Could not load: ${esc(e.message)}</div>`; }
 }
+const ctKey = (c) => c.CARD_ID || c.CARD_TYPE_UUID;   // one row per card (falls back to card type)
 const ctCards = () => ct.cards;
 const ctShown = () => ct.cards.filter(ctCardFilter);   // card types a run changes: the ones the filters + search show
 const ctMatch = (r) => !ct.q || [...Object.values(r), r.AC_NUMBER != null ? ctAC(r.AC_NUMBER) : ''].some((v) => String(v ?? '').toLowerCase().includes(ct.q.toLowerCase()));
@@ -3204,7 +3205,8 @@ const ctImg = (f, b, t) => (f ? `<img loading="lazy" src="${esc(f)}" alt="" data
 
 function ctJobs() {
   const sets = [];
-  const cards = ct.cards.filter((c) => ct.picked.has(c.CARD_TYPE_UUID) && c.SPORT !== ct.target).map((c) => ({ kind: 'card_type', id: c.CARD_TYPE_UUID, label: `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}` }));
+  const seen = new Set();
+  const cards = ct.cards.filter((c) => ct.picked.has(ctKey(c)) && c.SPORT !== ct.target && !seen.has(c.CARD_TYPE_UUID) && seen.add(c.CARD_TYPE_UUID)).map((c) => ({ kind: 'card_type', id: c.CARD_TYPE_UUID, label: `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}` }));
   return [...sets, ...cards];
 }
 function ctPlanHTML() {
@@ -3221,8 +3223,8 @@ function ctPlanHTML() {
 function ctRender() {
   const t = CT_TILES[ct.tile], custom = !CT_SPORTS.includes(ct.target), cards = ctCards();
   const shown = ctShown(), filtered = shown.length !== cards.length;
-  const nPick = ct.picked.size, nC = ct.cards.filter((c) => ct.picked.has(c.CARD_TYPE_UUID) && c.SPORT !== ct.target).length;
-  const todo = shown.filter((c) => c.SPORT !== ct.target && !ct.picked.has(c.CARD_TYPE_UUID)).length;
+  const nPick = ct.picked.size, nC = new Set(ct.cards.filter((c) => ct.picked.has(ctKey(c)) && c.SPORT !== ct.target).map((c) => c.CARD_TYPE_UUID)).size;
+  const todo = shown.filter((c) => c.SPORT !== ct.target && !ct.picked.has(ctKey(c))).length;
   const admin = isDemo() || !auth.on || isAdminUser();
   const canRun = ct.picked.size > 0 && !ct.running && !isDemo() && admin;
   const cfgTxt = ct.cfg ? `${ct.cfg.card.method} ${ct.cfg.card.url} · ${ct.cfg.card.body ? 'body ' + ct.cfg.card.body : 'reads the card type, then sends admin’s edit form with only sport changed'}` : '';
@@ -3230,13 +3232,13 @@ function ctRender() {
     <div class="ct-row" style="margin-top:16px"><div class="ct-title" style="margin:0">${esc(t.name)}</div><span style="flex:1"></span>
       <span class="ct-sub">${ct.loadedAt ? 'loaded ' + new Date(ct.loadedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · ' + esc(ct.cacheTxt || '') : ''}</span>
       <button class="btn small" type="button" id="ctRefresh" ${ct.running ? 'disabled' : ''} title="Re-run Metabase question 50328 now">↻ REFRESH</button></div>
-    <div class="ct-sub">${esc(t.desc)} · ${ct.cards.length} card types</div>
+    <div class="ct-sub">${esc(t.desc)} · ${ct.cards.length} cards · ${new Set(ct.cards.map((c) => c.CARD_TYPE_UUID)).size} card types</div>
     <div class="ct-box">
       <div class="ct-row">
         <b>CHANGE SPORT TO</b>
         <select id="ctSel">${CT_SPORTS.map((s) => `<option ${s === ct.target ? 'selected' : ''}>${s}</option>`).join('')}<option value="__custom" ${custom ? 'selected' : ''}>custom…</option></select>
         <input type="text" id="ctCustom" placeholder="e.g. riftbound" value="${custom ? esc(ct.target) : ''}" style="display:${custom ? 'inline-block' : 'none'};width:150px">
-        <span class="ct-sub" id="ctCountTxt"><b style="color:var(--neon)">${nPick}</b> selected → ${nC} will change${filtered ? ` · ${shown.length} of ${cards.length} shown` : ''}</span>
+        <span class="ct-sub" id="ctCountTxt"><b style="color:var(--neon)">${nPick}</b> cards selected → ${nC} card type${nC === 1 ? '' : 's'} will change${filtered ? ` · ${shown.length} of ${cards.length} shown` : ''}</span>
       
         <span style="flex:1"></span>
         <button class="btn ghost" type="button" id="ctDry" ${ct.running ? 'disabled' : ''}>DRY RUN</button>
@@ -3256,7 +3258,7 @@ function ctRender() {
       <div id="ctPlan">${ctPlanHTML()}</div>
     </div>
     <div class="ct-tabs">
-      <button class="tab ${ct.tab === 'cards' ? 'on' : ''}" type="button" data-cttab="cards">CARD TYPES (${cards.length})</button>
+      <button class="tab ${ct.tab === 'cards' ? 'on' : ''}" type="button" data-cttab="cards">CARDS (${cards.length})</button>
       <span class="ct-layout"><button type="button" data-ctlayout="grid" class="${ct.layout === 'grid' ? 'on' : ''}">▦ CARDS</button><button type="button" data-ctlayout="table" class="${ct.layout === 'table' ? 'on' : ''}">☰ TABLE</button></span>
       <span style="flex:1"></span>${ctFilterBar(cards)}<input class="ct-q" id="ctQ" placeholder="Search…" value="${esc(ct.q)}" style="width:260px">
     </div>
@@ -3306,7 +3308,7 @@ function ctGrades(c) {
 function ctCardsGrid(cards) {
   const all = cards.filter(ctCardFilter), rows = all.slice(0, ct.gridMax);
   const card = (c) => {
-    const id = c.CARD_TYPE_UUID, on = ct.picked.has(id);
+    const id = ctKey(c), on = ct.picked.has(id);
     const gc = c.GRADING_COMPANY ? String(c.GRADING_COMPANY).toUpperCase() : '';
     const grade = gc || c.OVERALL != null ? `${esc(gc || '—')} ${esc(ctNum(c.OVERALL))}` : 'NOT GRADED';
     const f = c.FRONT_SLAB_PICTURE_URL || c.FRONT_PICTURE_URL, b = c.FRONT_SLAB_PICTURE_URL ? c.BACK_SLAB_PICTURE_URL : c.BACK_PICTURE_URL;
@@ -3331,7 +3333,7 @@ function ctCardsGrid(cards) {
         ${c.SPORT === ct.target ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(id)}" ${ct.running || isDemo() ? 'disabled' : ''}>CHANGE</button>`}</div>
     </div>`;
   };
-  return `<div class="ct-grid">${rows.map(card).join('') || '<div class="ct-sub">No card types match.</div>'}</div>
+  return `<div class="ct-grid">${rows.map(card).join('') || '<div class="ct-sub">No cards match.</div>'}</div>
     <div class="ct-sub" style="padding:10px 2px;display:flex;gap:10px;align-items:center">${rows.length} of ${all.length} shown${all.length > rows.length ? ` <button class="btn ghost small" type="button" id="ctMore">SHOW ${Math.min(120, all.length - rows.length)} MORE</button> <button class="btn ghost small" type="button" id="ctAllCards">SHOW ALL</button>` : ''}</div>`;
 }
 function ctCardsTable(cards) {
@@ -3339,16 +3341,16 @@ function ctCardsTable(cards) {
   const hasLinks = cards.some((c) => c.CARD_TYPE_ADMIN_URL);
   const lt = (c) => { const t = ctLinkType(c); const short = { 'Card type + review': 'CT + review', 'Card type task': 'CT task' }[t] || t; return `<span class="ct-pill ${t === 'No link' ? 'err' : t === 'Order card' ? '' : 'new'}" title="${esc(t)}">${esc(short)}</span>`; };
   return `${hasLinks ? '' : `<div class="ct-warn" style="padding:8px">Question 50328 has no CARD_TYPE_ADMIN_URL column yet. Paste the links version of the query into 50328 to get admin links here.</div>`}
-    <table><colgroup><col style="width:30px"><col style="width:64px"><col style="width:8%"><col style="width:96px"><col style="width:46px"><col style="width:7%"><col><col style="width:46px"><col><col style="width:150px"><col style="width:40px"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:76px"></colgroup><thead><tr><th><input type="checkbox" id="ctPickAll" title="Select all shown" ${all.length && all.every((c) => ct.picked.has(c.CARD_TYPE_UUID)) ? 'checked' : ''}></th><th>Admin</th><th>Link</th><th>8AC</th><th>Front</th><th>Set ID</th><th>Insert</th><th>#</th><th>Card</th><th>Grades</th><th title="Cards">#C</th><th>Sport</th><th>Card type</th><th>Review</th><th></th></tr></thead><tbody>
+    <table><colgroup><col style="width:30px"><col style="width:64px"><col style="width:8%"><col style="width:96px"><col style="width:46px"><col style="width:7%"><col><col style="width:46px"><col><col style="width:150px"><col style="width:40px"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:76px"></colgroup><thead><tr><th><input type="checkbox" id="ctPickAll" title="Select all shown" ${all.length && all.every((c) => ct.picked.has(ctKey(c))) ? 'checked' : ''}></th><th>Admin</th><th>Link</th><th>8AC</th><th>Front</th><th>Set ID</th><th>Insert</th><th>#</th><th>Card</th><th>Grades</th><th title="Cards">#C</th><th>Sport</th><th>Card type</th><th>Review</th><th></th></tr></thead><tbody>
     ${rows.map((c) => `<tr>
-      <td><input type="checkbox" data-ctpickone="${esc(c.CARD_TYPE_UUID)}" ${ct.picked.has(c.CARD_TYPE_UUID) ? 'checked' : ''}></td>
+      <td><input type="checkbox" data-ctpickone="${esc(ctKey(c))}" ${ct.picked.has(ctKey(c)) ? 'checked' : ''}></td>
       <td>${c.CARD_TYPE_ADMIN_URL ? `<a href="${esc(c.CARD_TYPE_ADMIN_URL)}" target="_blank" rel="noopener" style="color:var(--neon);white-space:nowrap">Click Me</a>` : '<span class="ct-sub">—</span>'}</td>
       <td>${lt(c)}</td><td style="white-space:nowrap">${esc(ctAC(c.AC_NUMBER))}</td>
       <td>${c.FRONT_SLAB_PICTURE_URL ? ctImg(c.FRONT_SLAB_PICTURE_URL, c.BACK_SLAB_PICTURE_URL, `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}`) : ctImg(c.FRONT_PICTURE_URL, c.BACK_PICTURE_URL, `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}`)}</td>
       <td>${esc(c.SET_CODE)}</td><td>${esc(String(c.SUBSET_NAME || '').trim())}</td><td>${esc(c.SET_NUMBER)}</td><td>${esc(c.CARD_NAME)}</td>
       <td>${ctGrades(c)}</td>
-      <td>${esc(c.CARDS_TOTAL ?? '')}</td><td class="ct-sp">${ctPill(c.SPORT, true)}</td><td>${ctStatusPill(ctCtLabel(c), ctApproved(c.CARD_TYPE_APPROVED, c.CARD_TYPE_TASK_STATUS, ['approved', 'reviewer_override']))}</td><td>${ctStatusPill(ctRvLabel(c), ctApproved(c.REVIEW_APPROVED, c.REVIEW_TASK_STATUS, ['approved']))}</td><td>${c.SPORT === ct.target ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(c.CARD_TYPE_UUID)}" ${ct.running || isDemo() ? 'disabled' : ''} title="Change just this card type now">CHANGE</button>`}</td></tr>`).join('') || '<tr><td colspan="15" class="ct-sub">No card types match.</td></tr>'}</tbody></table>
-    ${all.length > 1000 ? `<div class="ct-sub" style="padding:8px">Showing 1,000 of ${all.length}. Search or filter to narrow.</div>` : `<div class="ct-sub" style="padding:8px">${all.length} of ${cards.length} card types</div>`}`;
+      <td>${esc(c.CARDS_TOTAL ?? '')}</td><td class="ct-sp">${ctPill(c.SPORT, true)}</td><td>${ctStatusPill(ctCtLabel(c), ctApproved(c.CARD_TYPE_APPROVED, c.CARD_TYPE_TASK_STATUS, ['approved', 'reviewer_override']))}</td><td>${ctStatusPill(ctRvLabel(c), ctApproved(c.REVIEW_APPROVED, c.REVIEW_TASK_STATUS, ['approved']))}</td><td>${c.SPORT === ct.target ? '' : `<button class="btn ghost small" type="button" data-ctone="${esc(ctKey(c))}" ${ct.running || isDemo() ? 'disabled' : ''} title="Change just this card type now">CHANGE</button>`}</td></tr>`).join('') || '<tr><td colspan="15" class="ct-sub">No cards match.</td></tr>'}</tbody></table>
+    ${all.length > 1000 ? `<div class="ct-sub" style="padding:8px">Showing 1,000 of ${all.length}. Search or filter to narrow.</div>` : `<div class="ct-sub" style="padding:8px">${all.length} of ${cards.length} cards</div>`}`;
 }
 function ctBind() {
   $('ctSel').onchange = (e) => { ct.target = e.target.value === '__custom' ? '' : e.target.value; ct.plan = null; ctRender(); if (!ct.target) $('ctCustom').focus(); };
@@ -3361,7 +3363,7 @@ function ctBind() {
   if ($('ctFCt')) $('ctFCt').onchange = (e) => { ct.fCt = e.target.value; ct.plan = null; ctRender(); };
   if ($('ctFRv')) $('ctFRv').onchange = (e) => { ct.fRv = e.target.value; ct.plan = null; ctRender(); };
   if ($('ctFClear')) $('ctFClear').onclick = () => { ct.fLink = ct.fSub = ct.fSport = ct.fCt = ct.fRv = ct.fGc = ''; ct.plan = null; ctRender(); };
-  if ($('ctPickAll')) $('ctPickAll').onchange = (e) => { ctShown().forEach((c) => (e.target.checked ? ct.picked.add(c.CARD_TYPE_UUID) : ct.picked.delete(c.CARD_TYPE_UUID))); ct.lastPick = null; ctSyncPicks(); };
+  if ($('ctPickAll')) $('ctPickAll').onchange = (e) => { ctShown().forEach((c) => (e.target.checked ? ct.picked.add(ctKey(c)) : ct.picked.delete(ctKey(c)))); ct.lastPick = null; ctSyncPicks(); };
   const tb = $('ctList');
   if (tb) tb.addEventListener('click', (e) => {
     const box = e.target.closest('input[data-ctpickone]'); if (!box) return;
@@ -3380,7 +3382,7 @@ function ctBind() {
   if ($('ctAllCards')) $('ctAllCards').onclick = () => { ct.gridMax = 1e6; ctRender(); };
   document.querySelectorAll('[data-ctpick]').forEach((b) => (b.onclick = () => {
     const n = b.dataset.ctpick === 'all' ? Infinity : +b.dataset.ctpick;
-    let k = 0; for (const c of ctShown()) { if (k >= n) break; if (c.SPORT !== ct.target && !ct.picked.has(c.CARD_TYPE_UUID)) { ct.picked.add(c.CARD_TYPE_UUID); k++; } }
+    let k = 0; for (const c of ctShown()) { if (k >= n) break; if (c.SPORT !== ct.target && !ct.picked.has(ctKey(c))) { ct.picked.add(ctKey(c)); k++; } }
     ct.lastPick = null; ctSyncPicks(); toast(`${k} selected`);
   }));
   if ($('ctPickClear')) $('ctPickClear').onclick = () => { ct.picked = new Set(); ct.lastPick = null; ctSyncPicks(); };
@@ -3404,9 +3406,9 @@ function ctBind() {
 function ctSyncPicks(boxesDone) {
   ct.plan = null;
   const shown = ctShown(), filtered = shown.length !== ct.cards.length;
-  const nPick = ct.picked.size, nC = ct.cards.filter((c) => ct.picked.has(c.CARD_TYPE_UUID) && c.SPORT !== ct.target).length;
-  const todo = shown.filter((c) => c.SPORT !== ct.target && !ct.picked.has(c.CARD_TYPE_UUID)).length;
-  if ($('ctCountTxt')) $('ctCountTxt').innerHTML = `<b style="color:var(--neon)">${nPick}</b> selected → ${nC} will change${filtered ? ` · ${shown.length} of ${ct.cards.length} shown` : ''}`;
+  const nPick = ct.picked.size, nC = new Set(ct.cards.filter((c) => ct.picked.has(ctKey(c)) && c.SPORT !== ct.target).map((c) => c.CARD_TYPE_UUID)).size;
+  const todo = shown.filter((c) => c.SPORT !== ct.target && !ct.picked.has(ctKey(c))).length;
+  if ($('ctCountTxt')) $('ctCountTxt').innerHTML = `<b style="color:var(--neon)">${nPick}</b> cards selected → ${nC} card type${nC === 1 ? '' : 's'} will change${filtered ? ` · ${shown.length} of ${ct.cards.length} shown` : ''}`;
   document.querySelectorAll('[data-ctpick]').forEach((b) => (b.disabled = !todo));
   if ($('ctPickAllBtn')) $('ctPickAllBtn').textContent = `ALL SHOWN (${todo})`;
   if ($('ctPickClear')) $('ctPickClear').disabled = !nPick;
@@ -3414,13 +3416,14 @@ function ctSyncPicks(boxesDone) {
   if ($('ctPlan')) $('ctPlan').innerHTML = '';
   if (!boxesDone) document.querySelectorAll('#ctApp input[data-ctpickone]').forEach((b) => (b.checked = ct.picked.has(b.dataset.ctpickone)));
   document.querySelectorAll('#ctList .ct-card').forEach((el) => el.classList.toggle('sel', ct.picked.has(el.dataset.ctcard)));
-  if ($('ctPickAll')) $('ctPickAll').checked = shown.length > 0 && shown.every((c) => ct.picked.has(c.CARD_TYPE_UUID));
+  if ($('ctPickAll')) $('ctPickAll').checked = shown.length > 0 && shown.every((c) => ct.picked.has(ctKey(c)));
 }
 async function ctOne(id) {
-  const c = ct.cards.find((x) => x.CARD_TYPE_UUID === id); if (!c || !ct.target) return;
+  const c = ct.cards.find((x) => ctKey(x) === id); if (!c || !ct.target) return;
+  const same = ct.cards.filter((x) => x.CARD_TYPE_UUID === c.CARD_TYPE_UUID).length;
   if (!(isDemo() || !auth.on || isAdminUser())) return toast('Only admins can change admin');
-  if (!confirm(`Change ${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME} from "${c.SPORT}" to "${ct.target}" in admin?`)) return;
-  const jobs = [{ kind: 'card_type', id, label: `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}` }];
+  if (!confirm(`Change card type ${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME} from "${c.SPORT}" to "${ct.target}" in admin?${same > 1 ? `\n\nThis card type is on ${same} cards here; all of them change.` : ''}`)) return;
+  const jobs = [{ kind: 'card_type', id: c.CARD_TYPE_UUID, label: `${c.SET_CODE} #${c.SET_NUMBER} ${c.CARD_NAME}` }];
   ct.plan = { dry: false, sport: ct.target, jobs };
   await ctRunJobs(jobs, false);
 }
@@ -3431,7 +3434,7 @@ async function ctStart(dry) {
   if (!jobs.length) return toast(`Nothing to change — selected card types are already ${ct.target}`, 2500);
   if (!dry) {
     const nS = jobs.filter((j) => j.kind === 'set').length;
-    if (!confirm(`Change sport to "${ct.target}" in admin on ${jobs.length - nS} card types?`)) return;
+    if (!confirm(`Change sport to "${ct.target}" in admin on ${jobs.length - nS} card types (covering ${ct.picked.size} selected cards)?`)) return;
   }
   ct.plan = { dry, sport: ct.target, jobs };
   await ctRunJobs(jobs, dry);
@@ -3452,7 +3455,7 @@ async function ctRunJobs(jobs, dry) {
           (d.results || []).forEach((x) => {
             const j = chunk.find((y) => y.id === x.id); if (!j) return;
             j.status = x.ok ? 'ok' : 'err'; j.error = x.error;
-            if (!dry && x.ok) { const row = ct.cards.find((r) => r.CARD_TYPE_UUID === x.id); if (row) row.SPORT = ct.plan.sport; ct.picked.delete(x.id); }
+            if (!dry && x.ok) { ct.cards.forEach((r) => { if (r.CARD_TYPE_UUID === x.id) { r.SPORT = ct.plan.sport; ct.picked.delete(ctKey(r)); } }); }
             if (!dry) ct.log.push({ at: new Date().toISOString(), by: (auth.user && auth.user.email) || '', kind, id: x.id, label: j.label, sport: ct.plan.sport, ok: x.ok, status: x.status || '', error: x.error || '' });
           });
         }
