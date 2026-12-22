@@ -792,6 +792,8 @@
   .ct-card.done { box-shadow: 0 0 0 1px #39FF14, 0 0 18px rgba(57,255,20,.35); }
   .ct-rows .ct-pill + span { flex: none; }
 .ct-check { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #39FF14; color: #041004; font-weight: 900; font-size: 16px; box-shadow: 0 0 10px rgba(57,255,20,.6); }
+.ct-donesw { margin-left: 8px; }
+  .ct-donesw button[data-ctdone="✓ complete"].on { box-shadow: 0 0 10px rgba(57,255,20,.6); }
 </style>
 </head>
 <body>
@@ -3176,7 +3178,7 @@ document.addEventListener('click', (e) => {
 
 // ---------------- MERGE CATEGORY (change sport on sets + card types) ----------------
 const CT_SPORTS = ['riftbound','baseball','basketball','football','soccer','hockey','pokemon','yugioh','one_piece','magic','digimon','dragon_ball','disney','marvel','dc','star_wars','star_trek','garbage_pail_kids','metazoo','wrestling','racing','combat','boxing','golf','tennis','media','multi_sport','other'];
-const CT_TILES = { riftbound: { name: 'RIFTBOUND', desc: 'Riftbound + Neverrift cards · Metabase 50328', suggest: 'riftbound' } };
+const CT_TILES = { riftbound: { name: 'RIFTBOUND', desc: 'Riftbound + Neverrift cards · Metabase 50328 · app v1.9.5', suggest: 'riftbound' } };
 const CT_DEMO = {
   sets: [
     { SET_CODE: 'RB EN 2026', SET_UUID: '0d5497a5-ac2e-494a-b0be-7d0e5596b0b1', SET_NAME: '2026 Riftbound League of Legends  ', YEAR: 2026, SPORT: 'other', SUBSETS: 4, CARD_TYPES: 445, NAME_ISSUE: 'Extra spaces in name' },
@@ -3447,6 +3449,7 @@ function ctRender() {
     <div class="ct-tabs">
       <button class="tab ${ct.tab === 'cards' ? 'on' : ''}" type="button" data-cttab="cards">CARDS (${cards.length})</button>
       <span class="ct-layout"><button type="button" data-ctlayout="grid" class="${ct.layout === 'grid' ? 'on' : ''}">▦ CARDS</button><button type="button" data-ctlayout="table" class="${ct.layout === 'table' ? 'on' : ''}">☰ TABLE</button></span>
+      <span class="ct-layout ct-donesw" title="Complete = set, card type and card on ${esc(ct.target || 'the new sport')} · card type override/approved · review approved">${(() => { const nDone = ct.target ? ct.cards.filter(ctDone).length : 0; return [['', 'ALL'], ['✓ complete', `✓ COMPLETE (${nDone})`], ['not complete', `NOT COMPLETE (${ct.cards.length - nDone})`]].map(([v, t]) => `<button type="button" data-ctdone="${esc(v)}" class="${ct.fDone === v ? 'on' : ''}">${t}</button>`).join(''); })()}</span>
       <span style="flex:1"></span>${ctFilterBar(cards)}<input class="ct-q" id="ctQ" placeholder="Search…" value="${esc(ct.q)}" style="width:260px">
     </div>
     <div id="ctList">${ct.layout === 'grid' ? ctCardsGrid(cards) : `<div class="ct-scroll">${ctCardsTable(cards)}</div>`}</div>`;
@@ -3572,6 +3575,7 @@ function ctBind() {
     const cardEl = box.closest('.ct-card');
     if (cardEl || e.shiftKey) document.querySelectorAll('#ctList .ct-card').forEach((el) => el.classList.toggle('sel', ct.picked.has(el.dataset.ctcard)));
   });
+  document.querySelectorAll('[data-ctdone]').forEach((b) => (b.onclick = () => { ct.fDone = b.dataset.ctdone; ct.plan = null; ct.gridMax = 120; ctRender(); }));
   document.querySelectorAll('[data-ctlayout]').forEach((b) => (b.onclick = () => { ct.layout = b.dataset.ctlayout; store('merge:ctlayout', ct.layout); ctRender(); }));
   if ($('ctMore')) $('ctMore').onclick = () => { ct.gridMax += 120; ctRender(); };
   if ($('ctAllCards')) $('ctAllCards').onclick = () => { ct.gridMax = 1e6; ctRender(); };
@@ -3653,7 +3657,7 @@ async function ctRunJobs(jobs, dry) {
     if (!dry && kind !== 'card_type' && kind !== 'set') list.filter((j) => failedTypes.has(j.ct)).forEach((j) => { j.status = 'err'; j.error = 'skipped: its card type did not change'; });
     if (!dry && kind === 'review_approve') { const badPub = new Set(jobs.filter((j) => j.kind === 'card_publish' && j.status === 'err').map((j) => j.id)); list.filter((j) => badPub.has(j.id)).forEach((j) => { j.status = 'err'; j.error = 'skipped: publish failed for this card'; }); }
     list = list.filter((j) => !j.status);
-    const size = kind === 'card_type' || kind === 'set' ? 25 : 5;
+    const size = kind === 'card_type' || kind === 'set' ? 25 : 10;   // server runs up to 4 cards at once inside each batch
     for (let i = 0; i < list.length; i += size) {
       const chunk = list.slice(i, i + size);
       try {

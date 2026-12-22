@@ -102,6 +102,11 @@ const reviewer = (me) => ({
   name: envv('CATEGORY_REVIEW_NAME', 'Alan Bailey'),
 });
 
+// Cards are independent, so a few run at once (admin handles each card's own requests in order). CATEGORY_CONCURRENCY, default 4.
+const CONC = Math.max(1, Math.min(8, Number(envv('CATEGORY_CONCURRENCY', '4')) || 4));
+async function pool(list, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const x = list[i++]; await fn(x); } })); }
+let GRADER = null;   // grader id looked up once per server instance
+
 // ===== Steps 4 and 5 — ported from TAG-BOT (arena-tag-mcp lib/admin.ts: regenerateImages / approveReview / fullCard), which works live =====
 const LABEL_KEYS = ['frontLabelPictureUrl', 'backLabelPictureUrl', 'frontPrintLabelPictureUrl', 'backPrintLabelPictureUrl'];
 const asAsset = (u) => {   // the review page stores storage.googleapis.com/arenaxlab/... links as assets.arenaclub.com/...?ixlib=react-9.7.0
@@ -143,32 +148,32 @@ const readSport = async (m, id) => { try { return unwrap(await getJson(m, `/card
 async function publishCards(req, res, me, ids, sport, body) {
   const m = authMode();
   const results = [];
-  for (const id of ids.slice(0, 10)) {
-    if (!UUID.test(String(id))) { results.push({ id, ok: false, error: 'Bad card ID' }); continue; }
-    if (!m.have) { results.push({ id, ok: false, error: 'Admin is not connected (SuperTokens)' }); continue; }
+  await pool(ids.slice(0, 10), CONC, async (id) => {
+    if (!UUID.test(String(id))) { results.push({ id, ok: false, error: 'Bad card ID' }); return; }
+    if (!m.have) { results.push({ id, ok: false, error: 'Admin is not connected (SuperTokens)' }); return; }
     const steps = [];
     try {
       const { card } = await loadCard(m, id); steps.push('GET /cards');
       const before = card.sport;
       const labels = needsLabels(card);
-      if (body.dryRun) { results.push({ id, ok: true, dryRun: true, before, labels, request: { method: 'PATCH', url: `${labels ? API + '/cards/generate_label_images then ' : ''}${API}/cards/generate_slab_images`, body: `{…card from GET /cards, sport:"${sport}"}` } }); continue; }
-      if (before === sport && card.frontSlabPictureUrl && !body.force) { results.push({ id, ok: true, status: 200, before, after: sport, step: steps.concat('already ' + sport + ' with slab images').join(' · ') }); continue; }
+      if (body.dryRun) { results.push({ id, ok: true, dryRun: true, before, labels, request: { method: 'PATCH', url: `${labels ? API + '/cards/generate_label_images then ' : ''}${API}/cards/generate_slab_images`, body: `{…card from GET /cards, sport:"${sport}"}` } }); return; }
+      if (before === sport && card.frontSlabPictureUrl && !body.force) { results.push({ id, ok: true, status: 200, before, after: sport, step: steps.concat('already ' + sport + ' with slab images').join(' · ') }); return; }
       card.sport = sport;
       const links = {};
       if (labels) {
         const lr = await adminCall(m, `${API}/cards/generate_label_images`, { method: 'PATCH', body: JSON.stringify(card) });
         const lt = await lr.text(); steps.push(`generate_label_images → ${lr.status}`);
-        if (!lr.ok) { results.push({ id, ok: false, status: lr.status, before, step: steps.join(' · '), error: 'Labels failed — ' + errText(lr.status, lt) }); continue; }
+        if (!lr.ok) { results.push({ id, ok: false, status: lr.status, before, step: steps.join(' · '), error: 'Labels failed — ' + errText(lr.status, lt) }); return; }
         let lj = {}; try { lj = JSON.parse(lt) || {}; } catch {}
         for (const k of LABEL_KEYS) if (lj[k]) links[k] = card[k] = asAsset(lj[k]);
         if (links.frontLabelPictureUrl) links.frontV2LabelPictureUrl = card.frontV2LabelPictureUrl = links.frontLabelPictureUrl;
         if (links.backLabelPictureUrl) links.backV2LabelPictureUrl = card.backV2LabelPictureUrl = links.backLabelPictureUrl;
         if (lj.labelVersion != null) links.labelVersion = card.labelVersion = lj.labelVersion;
-        if (!links.frontLabelPictureUrl) { results.push({ id, ok: false, status: lr.status, before, step: steps.join(' · '), error: `Label not rebuilt — admin returned no label (${lt.slice(0, 120)})` }); continue; }
+        if (!links.frontLabelPictureUrl) { results.push({ id, ok: false, status: lr.status, before, step: steps.join(' · '), error: `Label not rebuilt — admin returned no label (${lt.slice(0, 120)})` }); return; }
       }
       const sr = await adminCall(m, `${API}/cards/generate_slab_images`, { method: 'PATCH', body: JSON.stringify(card) });
       const st = await sr.text(); steps.push(`generate_slab_images → ${sr.status}`);
-      if (!sr.ok) { results.push({ id, ok: false, status: sr.status, before, step: steps.join(' · '), error: errText(sr.status, st) }); continue; }
+      if (!sr.ok) { results.push({ id, ok: false, status: sr.status, before, step: steps.join(' · '), error: errText(sr.status, st) }); return; }
       let sj = {}; try { sj = JSON.parse(st) || {}; } catch {}
       for (const k of ['frontSlabPictureUrl', 'backSlabPictureUrl']) if (sj[k]) links[k] = card[k] = asAsset(sj[k]);
       if (links.frontSlabPictureUrl) links.frontV2SlabPictureUrl = links.frontSlabPictureUrl;
@@ -182,7 +187,7 @@ async function publishCards(req, res, me, ids, sport, body) {
       if (!links.frontSlabPictureUrl) steps.push('admin returned no slab links');
       results.push({ id, ok: true, status: sr.status, before, links, note: 'Images rebuilt. Card sport saves when the review is approved (step 5).', step: steps.join(' · ') });
     } catch (e) { results.push({ id, ok: false, step: steps.join(' · '), error: String(e.message || e) }); }
-  }
+  });
   const real = results.filter((x) => !x.dryRun && x.status);
   if (real.length && db.enabled()) {
     try { const q = await db.init(); for (const x of real) await q`INSERT INTO admin_runs (type, from_id, into_id, ok, steps, error, run_by) VALUES (${'category_card_publish'}, ${x.id}, ${sport}, ${!!x.ok}, ${JSON.stringify(x.step ? [x.step] : [])}, ${x.error || null}, ${me.open ? null : me.email})`; } catch (e) { console.error('db log failed', e); }
@@ -215,11 +220,11 @@ async function approveReviews(req, res, me, body, step) {
   const items = (Array.isArray(body.items) ? body.items : []).slice(0, 10);
   const results = [];
   let graderId = R.graderId;
-  if (m.have && !envv('CATEGORY_REVIEW_GRADER_ID')) { try { const g = await getJson(m, `/users/${R.userId}/grader`); if (g && g.id) graderId = g.id; } catch {} }   // TAG-BOT looks the grader up
-  for (const it of items) {
+  if (GRADER) graderId = GRADER; else if (m.have && !envv('CATEGORY_REVIEW_GRADER_ID')) { try { const g = await getJson(m, `/users/${R.userId}/grader`); if (g && g.id) graderId = GRADER = g.id; } catch {} }   // TAG-BOT looks the grader up
+  await pool(items, CONC, async (it) => {
     const id = String(it.cardId || ''), taskIn = String(it.reviewTaskId || '');
-    if (!UUID.test(id)) { results.push({ id, ok: false, error: 'Missing card ID' }); continue; }
-    if (!m.have) { results.push({ id, ok: false, error: 'Admin is not connected (SuperTokens)' }); continue; }
+    if (!UUID.test(id)) { results.push({ id, ok: false, error: 'Missing card ID' }); return; }
+    if (!m.have) { results.push({ id, ok: false, error: 'Admin is not connected (SuperTokens)' }); return; }
     const steps = [];
     try {
       const { card: c, tasks } = await loadCard(m, id); steps.push('GET /cards + review grade');
@@ -229,7 +234,7 @@ async function approveReviews(req, res, me, body, step) {
       let payload;
       if (isCt) {
         const task = UUID.test(taskIn) ? taskIn : '';
-        if (!task) { results.push({ id, ok: false, error: 'No card type task' }); continue; }
+        if (!task) { results.push({ id, ok: false, error: 'No card type task' }); return; }
         payload = { status: 'approved', kind: 'review', name: R.name, graderId, userId: R.userId, gradingTaskId: task, cardId: id,
           startedAt: new Date(now - 8000).toISOString(), finishedAt: new Date(now).toISOString(), duration: 8 };
         for (const k of CT_COLS) if (!(k in payload)) { const v = c[k] !== undefined ? c[k] : alias[k]; if (v !== undefined) payload[k] = v; }
@@ -240,7 +245,7 @@ async function approveReviews(req, res, me, body, step) {
       } else {
         const review = tasks[0];
         const task = (review && review.id) || (UUID.test(taskIn) ? taskIn : '');
-        if (!task) { results.push({ id, ok: false, error: 'This card has no review task' }); continue; }
+        if (!task) { results.push({ id, ok: false, error: 'This card has no review task' }); return; }
         const last = lastGrade(tasks);
         const fixed = { status: 'approved', kind: 'review', name: R.name, graderId, userId: R.userId, gradingTaskId: task, cardId: id,
           startedAt: new Date(now - 8000).toISOString(), finishedAt: new Date(now).toISOString(), duration: 8 };
@@ -251,20 +256,20 @@ async function approveReviews(req, res, me, body, step) {
         if (payload.side == null) payload.side = 'none';
       }
       if (want) payload.sport = want;   // the card still reads the old sport until this approval saves it
-      if (body.dryRun) { results.push({ id, ok: true, dryRun: true, request: { method: 'POST', url, body: `{${isCt ? 'card type' : 'review'} grade: ${Object.keys(payload).length} fields, task ${String(payload.gradingTaskId).slice(0, 8)}…, sport "${payload.sport}", status approved}` } }); continue; }
+      if (body.dryRun) { results.push({ id, ok: true, dryRun: true, request: { method: 'POST', url, body: `{${isCt ? 'card type' : 'review'} grade: ${Object.keys(payload).length} fields, task ${String(payload.gradingTaskId).slice(0, 8)}…, sport "${payload.sport}", status approved}` } }); return; }
       const r = await adminCall(m, url, { method: 'POST', body: JSON.stringify(payload) });
       const t = await r.text(); steps.push(`POST ${url.replace(API, '')} → ${r.status}`);
       let out = null; try { out = JSON.parse(t); } catch {}
       let ok = r.ok && (!out || out.status === undefined || out.status === 'approved');
       let after, err = ok ? undefined : errText(r.status, t);
       if (ok && want && !isCt) {   // the review approval writes the new data onto the card — confirm it stuck (TAG-BOT re-reads with short waits)
-        for (const wait of [600, 1500, 3000]) { await new Promise((z) => setTimeout(z, wait)); after = await readSport(m, id); if (after === want) break; }
+        for (const wait of [250, 1000, 2500]) { await new Promise((z) => setTimeout(z, wait)); after = await readSport(m, id); if (after === want) break; }
         steps.push(`card sport → ${after}`);
         if (after !== undefined && after !== want) { ok = false; err = `Review approved (grade ${out && out.id ? String(out.id).slice(0, 8) + '…' : 'saved'}) but card sport is still "${after}"`; }
       }
       results.push({ id, ok, status: r.status, after, step: steps.join(' · '), gradeId: out && out.id, error: err });
     } catch (e) { results.push({ id, ok: false, step: steps.join(' · '), error: String(e.message || e) }); }
-  }
+  });
   const real = results.filter((x) => !x.dryRun && x.status);
   if (real.length && db.enabled()) {
     try { const q = await db.init(); for (const x of real) await q`INSERT INTO admin_runs (type, from_id, into_id, ok, steps, error, run_by) VALUES (${isCt ? 'category_ct_approve' : 'category_review_approve'}, ${x.id}, ${x.gradeId || null}, ${!!x.ok}, ${JSON.stringify(x.step ? [x.step] : [])}, ${x.error || null}, ${me.open ? null : me.email})`; } catch (e) { console.error('db log failed', e); }
