@@ -139,6 +139,11 @@ const BUILT_IN = {
 };
 // Read-only lookups used by DRY RUN to check both IDs in admin (GET, nothing changes)
 const READ = { parallels: `${API}/parallels/{id}` };
+// Reads used only to confirm a merge after admin times out (paths confirmed from admin's own edit pages)
+const VERIFY = { parallels: `${API}/parallels/{id}`, sets: `${API}/sets/{id}`, players: `${API}/card_types/{id}` };
+const TIMEOUT = new Set([502, 503, 504, 520, 522, 524]);
+// Admin errors come back as HTML pages — keep only readable text
+const plain = (t) => String(t || '').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
 // Env override per level: MERGE_<LEVEL>_URL/_METHOD/_BODY (step 1) and _URL2/_METHOD2/_BODY2 (step 2)
 function steps(level) {
   const K = level.toUpperCase();
@@ -257,14 +262,33 @@ module.exports = async (req, res) => {
         const text = await resp.text();
         log.push(`${call.method} ${call.url.replace(API, '')} → ${resp.status}`);
         ms[call.method === 'PATCH' ? 'patch' : /merge/.test(call.url) ? 'merge' : call.method.toLowerCase()] = Date.now() - t0;
+        if (!resp.ok && TIMEOUT.has(resp.status) && /merge/.test(call.url)) {
+          // Cloudflare gave up waiting (~100s) but admin usually keeps merging. Check the duplicate for up to ~2 min.
+          const vurl = VERIFY[x.type] ? VERIFY[x.type].replace('{id}', x.fromId) : '';
+          let confirmed = false, seen = '';
+          for (let k = 0; vurl && k < 12 && !confirmed; k++) {
+            await new Promise((z) => setTimeout(z, 10000));
+            try {
+              const g = await adminCall(vurl, { method: 'GET' });
+              if (g.status === 404) { confirmed = true; seen = 'duplicate gone (404)'; break; }
+              const d = await g.json().catch(() => null); const o = d && d.data && !d.id ? d.data : d;
+              const stt = String((o && o.status) || '').toLowerCase();
+              if (o && (stt === 'archived' || stt === 'merged' || o.mergerId || o.mergedIntoId || o.mergedInto || o.deletedAt || o.archivedAt)) { confirmed = true; seen = `duplicate ${stt || 'merged'}`; }
+            } catch { /* keep waiting */ }
+          }
+          log.push(confirmed ? `admin timed out (${resp.status}) — confirmed: ${seen}` : `admin timed out (${resp.status}) — not confirmed yet`);
+          ms.merge = Date.now() - t0;
+          if (!confirmed) failed = { status: resp.status, timeout: true, error: `Admin took too long to answer (HTTP ${resp.status}). The merge is probably still finishing in admin — check the duplicate in admin before retrying.` };
+          if (failed) break; else continue;
+        }
         if (!resp.ok) {
-          failed = { status: resp.status, response: text.slice(0, 400), error: resp.status === 401 || resp.status === 403 ? (/cloudflare|attention required|just a moment/i.test(text) ? `Blocked by Cloudflare before reaching admin (HTTP ${resp.status})` : `Admin login rejected (HTTP ${resp.status}) on ${call.method} ${call.url.replace(API, '')} via ${useST ? 'SuperTokens' : token ? 'ADMIN_API_TOKEN' : 'ADMIN_API_COOKIE'}: ${text.replace(/\s+/g, ' ').slice(0, 160)}`) : `HTTP ${resp.status} on ${call.method} ${call.url.replace(API, '')}: ${text.slice(0, 200)}` };
+          failed = { status: resp.status, response: text.slice(0, 400), error: resp.status === 401 || resp.status === 403 ? (/cloudflare|attention required|just a moment/i.test(text) ? `Blocked by Cloudflare before reaching admin (HTTP ${resp.status})` : `Admin login rejected (HTTP ${resp.status}) on ${call.method} ${call.url.replace(API, '')} via ${useST ? 'SuperTokens' : token ? 'ADMIN_API_TOKEN' : 'ADMIN_API_COOKIE'}: ${text.replace(/\s+/g, ' ').slice(0, 160)}`) : `HTTP ${resp.status} on ${call.method} ${call.url.replace(API, '')}: ${plain(text).slice(0, 200)}` };
           break;
         }
       } catch (e) { failed = { error: String(e) }; break; }
     }
     results.push({ ...r, ok: !failed, steps: log, ms, ...(failed || {}) });
-    if (failed) break;   // keep run order: stop at the first failure
+    if (failed && !failed.timeout) break;   // keep run order: stop at the first failure (a timeout may still finish in admin)
   }
   // log every real write to Neon (if connected) — kept even if the browser closes mid-run
   const real = results.filter((x) => !x.dryRun && (x.ok || x.steps || x.status));
