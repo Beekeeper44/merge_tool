@@ -2438,7 +2438,7 @@ function renderPlan() {
           ${p.blocked ? '<span class="score blocked">BLOCKED</span>' : check ? '<span class="score fuzzy">CHECK</span>' : `<span class="score ${p.exact ? 'exact' : 'fuzzy'}">${p.exact ? 'EXACT' : Math.round(p.score * 100) + '%'}</span>`}
           <span class="why${p.blocked ? ' bad' : ''}">${p.blocked ? '✕ ' : ''}${esc(p.why)}${check ? `<br><span class="dif">${esc(diffs.map((d) => d.toLowerCase()).join(' · '))} differ</span>` : ''}</span>
           ${p.manual ? '<span class="man">MANUAL</span>' : ''}${p.blocked && p.checked ? '<span class="ovr">OVERRIDE</span>' : ''}
-          ${(notesDiffer || (plan.notePick || {})[p.id]) && NOTE_COPY.has(v) ? `<button class="btn small c-yellow" type="button" data-noteedit="${v}|${i}">✎ TYPE NOTE</button>` : ''}
+          ${NOTE_COPY.has(v) ? `<button class="btn small c-yellow" type="button" data-noteedit="${v}|${i}">✎ ${noteOf(p.main) || noteOf(p.other) || (plan.notePick || {})[p.id] ? 'EDIT' : 'ADD'} NOTE</button>` : ''}
           <button class="btn ghost small" type="button" data-cmp="${v}|${i}">${open ? 'CLOSE ▴' : 'COMPARE ▾'}</button>
         </div>
         ${planTile(v, p.other, p.main, false, p.blocked, p, i)}
