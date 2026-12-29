@@ -278,6 +278,38 @@ async function approveReviews(req, res, me, body, step) {
   return res.status(200).json({ results, ran: results.filter((x) => x.ok && !x.dryRun).length });
 }
 
+// Copy a note onto the record being kept before a merge (Merge plan / Confirm Merge). Same Save as the sport change:
+// read the set / card type, then send admin's full edit form with only `note` changed. { kind:'note', level:'sets'|'players', id, note, dryRun }
+async function copyNote(res, me, body) {
+  const level = body.level === 'sets' ? 'set' : body.level === 'players' ? 'card_type' : null;
+  const id = String(body.id || ''), note = String(body.note || '').trim().slice(0, 500);
+  if (!level) return res.status(400).json({ error: 'Notes can be copied for sets and players only (inserts / parallels: capture admin\'s edit request first)' });
+  if (!UUID.test(id) || !note) return res.status(400).json({ error: 'id and note are required' });
+  const c = call(level), m = authMode();
+  if (!m.have) return res.status(400).json({ error: 'Admin is not connected (SUPERTOKENS_CONNECTION_URI / SUPERTOKENS_API_KEY)' });
+  const steps = [];
+  try {
+    const g = await adminCall(m, fill(c.read, id, ''), { method: 'GET' });
+    const gt = await g.text(); steps.push(`GET ${fill(c.read, id, '').replace(API, '')} → ${g.status}`);
+    let rec = null; try { rec = JSON.parse(gt); } catch {}
+    if (rec && rec.data && !rec.id) rec = rec.data;
+    if (!g.ok || !rec || rec.id !== id) return res.status(200).json({ ok: false, step: steps.join(' · '), error: `Could not read the ${level === 'set' ? 'set' : 'player'} (${errText(g.status, gt).slice(0, 160)})` });
+    const before = String(rec.note ?? '').trim();
+    if (before === note) return res.status(200).json({ ok: true, already: true, before, step: steps.join(' · ') });
+    if (before && !body.overwrite) return res.status(200).json({ ok: false, before, error: `It already has a note ("${before}") — not overwritten` });
+    const form = {}; for (const k of (level === 'set' ? SET_FORM : CARD_FORM)) form[k] = k in rec ? rec[k] : null;
+    form.note = note;
+    if (body.dryRun) return res.status(200).json({ ok: true, dryRun: true, request: { method: c.method, url: fill(c.url, id, ''), body: form } });
+    let r = await adminCall(m, fill(c.url, id, ''), { method: c.method, body: JSON.stringify(form) });
+    steps.push(`${c.method} ${fill(c.url, id, '').replace(API, '')} → ${r.status}`);
+    const t = await r.text(); let out = null; try { out = JSON.parse(t); } catch {}
+    const after = out && (out.note ?? (out.data && out.data.note));
+    const ok = r.ok && (after === undefined || String(after).trim() === note);
+    if (db.enabled()) { try { const q = await db.init(); await q`INSERT INTO admin_runs (type, from_id, into_id, ok, steps, error, run_by) VALUES (${'note_' + level}, ${id}, ${note}, ${ok}, ${JSON.stringify(steps)}, ${ok ? null : t.slice(0, 300)}, ${me.open ? null : me.email})`; } catch {} }
+    return res.status(200).json({ ok, before, after, step: steps.join(' · '), error: ok ? undefined : r.ok ? `Saved but note is "${after}"` : errText(r.status, t) });
+  } catch (e) { return res.status(200).json({ ok: false, step: steps.join(' · '), error: String(e.message || e) }); }
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const me = await A.requireUser(req, res); if (!me) return;
@@ -326,12 +358,13 @@ module.exports = async (req, res) => {
   const pin = process.env.SUPER_ADMIN_PIN;
   if (me.role !== 'admin' && !(pin && String(body.pin || '') === pin)) return res.status(403).json({ error: 'Admins only (or super admin PIN)' });
 
-  const kind = body.kind === 'set' ? 'set' : body.kind === 'card_type' ? 'card_type' : body.kind === 'card_publish' ? 'card_publish' : body.kind === 'review_approve' ? 'review_approve' : body.kind === 'ct_approve' ? 'ct_approve' : null;
+  const kind = body.kind === 'note' ? 'note' : body.kind === 'set' ? 'set' : body.kind === 'card_type' ? 'card_type' : body.kind === 'card_publish' ? 'card_publish' : body.kind === 'review_approve' ? 'review_approve' : body.kind === 'ct_approve' ? 'ct_approve' : null;
   const sport = String(body.sport || '').trim();
   const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 50);
   if (!kind) return res.status(400).json({ error: 'kind must be set, card_type or card_publish' });
   if (kind === 'review_approve') return approveReviews(req, res, me, body);
   if (kind === 'ct_approve') return approveReviews(req, res, me, body, 'card_type');
+  if (kind === 'note') return copyNote(res, me, body);
   if (!SPORT.test(sport)) return res.status(400).json({ error: 'Bad sport value' });
   if (!ids.length) return res.status(400).json({ error: 'Nothing to run' });
 
