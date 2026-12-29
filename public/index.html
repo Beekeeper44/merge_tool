@@ -795,6 +795,16 @@
 .ct-donesw { margin-left: 8px; }
   .ct-donesw button[data-ctdone="✓ complete"].on { box-shadow: 0 0 10px rgba(57,255,20,.6); }
   img[data-lb], img[data-zoom] { cursor: pointer; }
+  .pnote.pickable { cursor: pointer; position: relative; }
+  .pnote.pickable:hover { background: rgba(255,210,63,.16); }
+  .pnote .pk { float: right; font-size: 10px; font-weight: 800; letter-spacing: 1px; border: 1.5px solid #ffd23f; color: #ffd23f; border-radius: 999px; padding: 1px 8px; }
+  .pnote.picked { background: rgba(57,255,20,.14) !important; border-top: 1.5px solid #39ff14 !important; color: #fff; }
+  .pnote.picked .pk { background: #39ff14; color: #000; border-color: #39ff14; }
+  .pnote.unpicked { opacity: .55; }
+  .after-note { margin-top: 4px; font-size: 12px; color: #39ff14; } .after-note b { color: #fff; }
+  .pnote-edit { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 4px 38px; padding: 10px 12px; border: 1.5px dashed #ffd23f; border-radius: 10px; background: rgba(255,210,63,.06); }
+  .pnote-edit span { font-size: 12px; color: #ffd23f; }
+  .pnote-edit input { flex: 1; min-width: 240px; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid #ffd23f; background: #050a05; color: #fff; }
 </style>
 </head>
 <body>
@@ -2253,7 +2263,7 @@ function openPlan(setGroupKey) {
   if (!g) return toast('Set group not found');
   const setMain = g.rows[0];
   ensureRelated(setMain);
-  plan = { setKey: setGroupKey, setMain, rows: {}, open: null, last: {}, manual: { sets: [], inserts: [], players: [], parallels: [] } };
+  plan = { setKey: setGroupKey, setMain, rows: {}, open: null, last: {}, notePick: {}, noteEdit: null, manual: { sets: [], inserts: [], players: [], parallels: [] } };
   buildPlanRows();
   $('mwOverlay').classList.remove('open');
   $('planOverlay').classList.add('open');
@@ -2271,7 +2281,8 @@ function buildPlanRows() {
       g.rows.slice(1).forEach((other) => {
         const id = `${rowId(v, main)}>${rowId(v, other)}`;
         if (queuedEntry(v, rowId(v, other), rowId(v, main))) return;   // already queued
-        const c = pairCheck(v, main, other);
+        const pick = (plan.notePick || {})[id];
+        const c = pick ? pairCheck(v, { ...main, NOTE: '' }, { ...other, NOTE: '' }) : pairCheck(v, main, other);   // note picked → notes no longer block
         if (prev.has(id) && (!c.blocked || isSuper())) c.checked = prev.get(id);   // super admins can keep an override
         plan.rows[v].push({ id, v, groupKey: g.key, main, other, ...c });
       });
@@ -2335,14 +2346,27 @@ const noteOf = (r) => String(r.NOTE ?? r.NOTES ?? '').trim();
 // Copy the duplicate's note onto the kept record (sets + players: admin's own edit-form Save)
 const NOTE_COPY = new Set(['sets', 'players']);
 const needsNoteCopy = (v, keep, gone) => NOTE_COPY.has(v) && !noteOf(keep) && !!noteOf(gone);
-async function copyNoteToKeep(v, keep, gone) {
-  const note = noteOf(gone), id = rowId(v, keep);
+async function copyNoteToKeep(v, keep, gone, noteIn, overwrite) {
+  const note = noteIn != null ? noteIn : noteOf(gone), id = rowId(v, keep);
   if (isDemo()) { keep.NOTE = note; setNoteLocal(v, id, note); return { ok: true, demo: true }; }
-  const r = await fetch('/api/admin-category', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'note', level: v, id, note, pin: sessionStorage.getItem('dupcheck:pin') || '' }) });
+  const r = await fetch('/api/admin-category', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'note', level: v, id, note, overwrite: !!overwrite, pin: sessionStorage.getItem('dupcheck:pin') || '' }) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok || !d.ok) throw new Error('Copy note failed: ' + (d.error || `HTTP ${r.status}`));
   keep.NOTE = note; setNoteLocal(v, id, note);
   return d;
+}
+// The note the kept record ends up with: your pick, else its own note, else the duplicate's
+function finalNote(p) {
+  const pick = (plan.notePick || {})[p.id];
+  if (pick) return pick.src === 'k' ? noteOf(p.main) : pick.src === 'm' ? noteOf(p.other) : pick.text;
+  return noteOf(p.main) || noteOf(p.other);
+}
+// Before a plan merge: write the chosen note onto the kept record if it differs
+async function applyPlanNote(p) {
+  const want = String(finalNote(p) || '').trim(), have = noteOf(p.main);
+  if (!want || want === have) return;
+  if (!NOTE_COPY.has(p.v)) throw new Error(`Can't write ${PLAN_NAME[p.v].toLowerCase()} notes yet — pick the KEEP note, or capture admin's edit request`);
+  await copyNoteToKeep(p.v, p.main, p.other, want, true);
 }
 function setNoteLocal(v, id, note) {
   const st = state[v] || {};
@@ -2355,8 +2379,12 @@ function attrDiffs(v, a, b) {
   if (noteOf(a).toLowerCase() !== noteOf(b).toLowerCase()) d.push('NOTE');
   return d;
 }
-function planTile(v, r, o, keep, blocked) {
+function planTile(v, r, o, keep, blocked, p, i) {
   const n = noteOf(r), nd = n.toLowerCase() !== noteOf(o).toLowerCase();
+  const pick = p && (plan.notePick || {})[p.id];
+  const can = p && (nd || pick) && (keep || NOTE_COPY.has(v));   // a note on the duplicate can only be used where Merge can write notes
+  const picked = pick && pick.src === (keep ? 'k' : 'm');
+  const after = p && keep && pick ? finalNote(p) : null;
   const attrs = v === 'players' ? `<div class="pattrs">${PLAYER_ATTRS.map(([l, k]) => {
     const val = attrVal(r, k), dif = val.toLowerCase() !== attrVal(o, k).toLowerCase();
     return `<div class="pat${dif ? ' dif' : ''}"><i>${l}${dif ? ' ≠' : ''}</i><b class="${val === '—' ? 'nil' : ''}">${esc(val)}</b></div>`;
@@ -2365,7 +2393,10 @@ function planTile(v, r, o, keep, blocked) {
     <div class="ph">${keep ? 'KEEP' : 'MERGE IN — GOES AWAY'}</div>
     <div class="pb"><div class="pimg">${thumbHtml(r)}</div><div class="pnm"><b>${esc(title(v, r))}</b><small class="${blocked ? 'bad' : ''}">${esc(sub(v, r))}</small>${idLine(v, r)}${keep && r.FIND_MERGE_URL ? `<small><a href="${esc(r.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge in admin ↗</a></small>` : ''}${v === 'parallels' ? tcgBadges(r) : ''}</div></div>
     ${attrs}
-    <div class="pnote${n ? ' has' : ''}"><i>NOTE${nd ? ' ≠' : ''}</i> ${n ? esc(n) : 'no note'}</div>
+    <div class="pnote${n ? ' has' : ''}${can ? ' pickable' : ''}${picked ? ' picked' : ''}${pick && !picked ? ' unpicked' : ''}"${can ? ` data-pickn="${v}|${i}|${keep ? 'k' : 'm'}" title="${picked ? 'Click again to undo' : 'Keep this note after the merge'}"` : ''}>
+      <i>NOTE${nd && !pick ? ' ≠' : ''}</i> ${n ? esc(n) : 'no note'}${can ? `<span class="pk">${picked ? '✓ USING THIS' : 'USE THIS NOTE'}</span>` : ''}
+      ${after != null && after !== n ? `<div class="after-note">After merge: <b>${esc(after || 'no note')}</b>${pick.src === 't' ? ' (typed)' : ''}</div>` : ''}
+    </div>
   </div>`;
 }
 function renderPlan() {
@@ -2396,21 +2427,22 @@ function renderPlan() {
     else if (st.error) html += `<div class="note" style="padding:4px 2px 6px;color:var(--bad)">${esc(st.error)}</div>`;
     else rows.forEach((p, i) => {
       const open = plan.open === `${v}|${i}`;
-      const diffs = attrDiffs(v, p.main, p.other);
+      const diffs = attrDiffs(v, p.main, p.other).filter((d) => d !== 'NOTE' || !(plan.notePick || {})[p.id]);
+      const notesDiffer = noteOf(p.main).toLowerCase() !== noteOf(p.other).toLowerCase();
       const check = !p.blocked && p.exact && diffs.length;
       html += `<div class="ppair${open ? ' open' : ''}${p.blocked ? ' blocked' : ''}${p.blocked && p.checked ? ' override' : ''}${p.manual ? ' manual' : ''}" data-prow="${v}|${i}">
         <input type="checkbox" class="pcb" data-pcb="${v}|${i}" ${p.checked ? 'checked' : ''} ${p.blocked && !isSuper() ? 'disabled title="Blocked"' : ''} />
-        ${planTile(v, p.main, p.other, true)}
+        ${planTile(v, p.main, p.other, true, false, p, i)}
         <div class="pmid">
           <span class="arr" style="color:rgb(var(--sc))">⇐</span>
           ${p.blocked ? '<span class="score blocked">BLOCKED</span>' : check ? '<span class="score fuzzy">CHECK</span>' : `<span class="score ${p.exact ? 'exact' : 'fuzzy'}">${p.exact ? 'EXACT' : Math.round(p.score * 100) + '%'}</span>`}
           <span class="why${p.blocked ? ' bad' : ''}">${p.blocked ? '✕ ' : ''}${esc(p.why)}${check ? `<br><span class="dif">${esc(diffs.map((d) => d.toLowerCase()).join(' · '))} differ</span>` : ''}</span>
           ${p.manual ? '<span class="man">MANUAL</span>' : ''}${p.blocked && p.checked ? '<span class="ovr">OVERRIDE</span>' : ''}
-          ${needsNoteCopy(v, p.main, p.other) ? `<button class="btn small c-yellow" type="button" data-copynote="${v}|${i}" title="Write &quot;${esc(noteOf(p.other))}&quot; onto the kept ${v === 'sets' ? 'set' : 'player'} in admin">COPY NOTE ←</button>` : ''}
+          ${(notesDiffer || (plan.notePick || {})[p.id]) && NOTE_COPY.has(v) ? `<button class="btn small c-yellow" type="button" data-noteedit="${v}|${i}">✎ TYPE NOTE</button>` : ''}
           <button class="btn ghost small" type="button" data-cmp="${v}|${i}">${open ? 'CLOSE ▴' : 'COMPARE ▾'}</button>
         </div>
-        ${planTile(v, p.other, p.main, false, p.blocked)}
-      </div>${open ? compareHtml(p) : ''}`;
+        ${planTile(v, p.other, p.main, false, p.blocked, p, i)}
+      </div>${plan.noteEdit === `${v}|${i}` ? `<div class="pnote-edit"><span>Note for the kept ${v === 'sets' ? 'set' : 'player'} after the merge:</span><input type="text" id="noteEditIn" value="${esc(finalNote(p))}" maxlength="500" /><button class="btn small primary" type="button" data-notesave="${v}|${i}">USE</button><button class="btn ghost small" type="button" data-notecancel="1">CANCEL</button></div>` : ''}${open ? compareHtml(p) : ''}`;
     });
     html += '</div>';
   });
@@ -2448,12 +2480,35 @@ $('planBody').addEventListener('click', (e) => {
   if (e.target.closest('img.thumb, a')) return;   // images: zoom / pop-up, links: open
   const mb = e.target.closest('[data-manual]');
   if (mb) { openManual(mb.dataset.manual); return; }
+  const pn = e.target.closest('[data-pickn]');
+  if (pn) {
+    const [v, i, side] = pn.dataset.pickn.split('|'); const p = plan.rows[v][Number(i)]; plan.notePick = plan.notePick || {};
+    const cur = plan.notePick[p.id];
+    if (cur && cur.src === side) delete plan.notePick[p.id]; else { plan.notePick[p.id] = { src: side }; p.checked = true; }   // picking a note settles it → tick the pair
+    renderPlan(); return;
+  }
+  const ne = e.target.closest('[data-noteedit]');
+  if (ne) { plan.noteEdit = plan.noteEdit === ne.dataset.noteedit ? null : ne.dataset.noteedit; renderPlan(); setTimeout(() => { const x = $('noteEditIn'); if (x) { x.focus(); x.select(); } }, 30); return; }
+  const ns = e.target.closest('[data-notesave]');
+  if (ns) {
+    const [v, i] = ns.dataset.notesave.split('|'); const p = plan.rows[v][Number(i)]; const t = $('noteEditIn').value.trim();
+    plan.notePick = plan.notePick || {};
+    if (t === noteOf(p.main)) plan.notePick[p.id] = { src: 'k' }; else if (t === noteOf(p.other)) plan.notePick[p.id] = { src: 'm' }; else plan.notePick[p.id] = { src: 't', text: t };
+    p.checked = true; plan.noteEdit = null; renderPlan(); return;
+  }
+  if (e.target.closest('[data-notecancel]')) { plan.noteEdit = null; renderPlan(); return; }
+  if (e.target.closest('.pnote-edit')) return;
   const sa = e.target.closest('[data-selall]');
   if (sa) { plan.rows[sa.dataset.selall].forEach((p) => { if (!p.blocked) p.checked = true; }); renderPlan(); return; }
   const ca = e.target.closest('[data-clrall]');
   if (ca) { plan.rows[ca.dataset.clrall].forEach((p) => { p.checked = false; }); renderPlan(); return; }
   const row = e.target.closest('[data-cmp], [data-prow]');
   if (row) { const k = row.dataset.cmp || row.dataset.prow; plan.open = plan.open === k ? null : k; renderPlan(); }
+});
+$('planBody').addEventListener('keydown', (e) => {
+  if (e.target.id !== 'noteEditIn') return;
+  if (e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('[data-notesave]'); if (b) b.click(); }
+  if (e.key === 'Escape') { plan.noteEdit = null; renderPlan(); }
 });
 $('planBody').addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('[data-pcb]')) e.preventDefault(); });   // no text selection on shift-click
 
@@ -2538,7 +2593,7 @@ async function runPlanInAdmin() {
     if (failed) { st[k] = 'stop'; mark(it.qid, { status: 'queued', error: 'not run — stopped at an earlier failure' }); continue; }
     st[k] = 'run'; paint(`WRITING ${k + 1} OF ${items.length} TO ADMIN…`, 'run');
     try {
-      if (needsNoteCopy(it.p.v, it.p.main, it.p.other)) await copyNoteToKeep(it.p.v, it.p.main, it.p.other);   // copy the note first
+      await applyPlanNote(it.p);   // the note you picked (or the duplicate's, if the kept one has none) goes on the kept record first
       const d = await callAdmin(false, [it], { check: true });
       const r = (d.results || [])[0];
       if (r && r.ok) { st[k] = 'done'; done++; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
