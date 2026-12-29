@@ -811,6 +811,12 @@
   .pc-list .tk { color: #39ff14; font-size: 11.5px; margin-left: 6px; }
   .cm-status .ttime { color: #39ff14; font-weight: 800; }
   .pc-list li.check, .pc-list li.check .ic { color: #ffd23f; }
+  .step2 { margin-top: 10px; padding: 10px 12px; border: 1.5px solid #39ff14; border-radius: 10px; background: rgba(57,255,20,.08); color: #fff; font-size: 13px; line-height: 1.5; }
+  .step2.info { border-color: #4fd8ff; background: rgba(79,216,255,.08); }
+  .pc-list .why.ok { color: #39ff14; }
+  .par-pick { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12.5px; color: #39ff14; }
+  .par-pick[hidden] { display: none; }
+  .par-pick select { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid #39ff14; background: #050a05; color: #fff; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -981,6 +987,8 @@
     <div id="pcList" class="note" style="line-height:1.8"></div>
     <div class="note" style="margin-top:10px"><span id="pcOrder">Runs top-down: set → inserts → players → parallels.</span> Type <b id="pcCode"></b> <button type="button" class="copy-btn" data-copy-target="pcCode" title="Copy">⧉ COPY</button> to confirm.</div>
     <input type="text" id="pcInput" name="merge-confirm" style="width:100%;margin-top:8px" placeholder="Type the Set ID" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
+    <label class="par-pick" id="pcParWrap">Run at once (per level)
+      <select id="pcPar"><option value="1">1 — one by one</option><option value="2">2</option><option value="3">3 (default)</option><option value="5">5</option></select></label>
     <div id="pcProg" class="cm-status run" hidden></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button class="btn ghost" id="pcCancel" type="button">CANCEL</button>
@@ -2411,7 +2419,8 @@ function renderPlan() {
   $('planTitle').textContent = `MERGE PLAN · ${m.SET_NAME}`;
   $('planScope').textContent = m.SET_ID || 'no Set ID';
   $('planCopy').hidden = !m.SET_ID;
-  let html = '';
+  const banner = plan.step2 ? `<div class="step2" style="margin-bottom:12px">STEP 2 OF 2 — the set is merged. This is fresh data for the kept set. Check the picks below, then REVIEW &amp; RUN.</div>` : (PLAN_ORDER.some((v) => v !== 'sets' && (plan.rows[v] || []).some((p) => p.checked)) && (plan.rows.sets || []).some((p) => p.checked) ? `<div class="step2 info" style="margin-bottom:12px">Safe order: REVIEW &amp; RUN merges the <b>set first, on its own</b>. Its inserts, players and parallels move into the kept set, fresh data loads, and you review the rest before step 2 runs.</div>` : '');
+  let html = banner || '';
   PLAN_ORDER.forEach((v) => {
     const rows = plan.rows[v];
     const sel = rows.filter((p) => p.checked).length;
@@ -2535,7 +2544,9 @@ function openPlanConfirm(only) {
   $('pcWhere').textContent = plan.live ? ' IN ADMIN' : '';
   $('pcOk').textContent = plan.live ? 'RUN IN ADMIN' : 'QUEUE MERGES';
   $('pcOk').classList.toggle('c-red', plan.live); $('pcOk').classList.toggle('purple', !plan.live);
-  if (plan.live) $('pcOrder').textContent = (only ? `Only ${PLAN_NAME[only].toLowerCase()}. ` : 'Runs set → inserts → players → parallels, ') + 'one at a time with progress, stops at the first failure. Changes live admin data.';
+  if (plan.live) $('pcOrder').textContent = (only ? `Only ${PLAN_NAME[only].toLowerCase()}. ` : 'Runs set → inserts → players → parallels, ') + '' + `${Number(localStorage.getItem('dupcheck:parallel') || 3)} at a time within each level, stops at the first failure. Changes live admin data.`;
+  if (plan.live && !only && ch.some((p) => p.v === 'sets') && ch.some((p) => p.v !== 'sets')) $('pcOrder').textContent = `STEP 1 OF 2: only the set merge runs now. Then fresh data loads and you review the other ${ch.filter((p) => p.v !== 'sets').length} before step 2. Changes live admin data.`;
+  $('pcPar').value = String(Number(localStorage.getItem('dupcheck:parallel') || 3)); $('pcParWrap').hidden = !plan.live;
   $('pcProg').hidden = true; $('pcInput').style.display = ''; $('pcCancel').textContent = 'CANCEL'; $('pcCancel').disabled = false;
   $('pcInput').value = ''; $('pcOk').disabled = true; $('pcOk').style.display = '';
   $('planConfirm').classList.add('open');
@@ -2543,6 +2554,7 @@ function openPlanConfirm(only) {
 }
 $('planQueue').onclick = () => openPlanConfirm(null);
 $('planBody').addEventListener('click', (e) => { const b = e.target.closest('[data-secmerge]'); if (b && !b.disabled) openPlanConfirm(b.dataset.secmerge); });
+$('pcPar').addEventListener('change', () => { try { localStorage.setItem('dupcheck:parallel', $('pcPar').value); } catch {} const o = $('pcOrder').textContent; $('pcOrder').textContent = o.replace(/\d+ at a time/, `${$('pcPar').value} at a time`); });
 $('pcInput').addEventListener('input', () => { $('pcOk').disabled = $('pcInput').value.trim().toUpperCase() !== String($('pcCode').textContent).trim().toUpperCase(); });
 $('pcCancel').onclick = () => { $('planConfirm').classList.remove('open'); plan.only = null; };
 $('pcOk').onclick = () => {
@@ -2570,7 +2582,12 @@ $('pcOk').onclick = () => {
 // Run the chosen plan merges straight in admin (no queue step), in batches
 const RUN_BATCH = 10;
 async function runPlanInAdmin() {
-  const ch = chosenPairs().slice().sort((a, b) => RUN_ORDER[a.v] - RUN_ORDER[b.v]);
+  let ch = chosenPairs().slice().sort((a, b) => RUN_ORDER[a.v] - RUN_ORDER[b.v]);
+  // SAFE ORDER: merging the set moves every insert / player / parallel of the duplicate set into the kept set.
+  // So the set runs alone first; then fresh data is loaded and you review what's left before anything else runs.
+  const twoStep = !plan.only && ch.some((p) => p.v === 'sets') && ch.some((p) => p.v !== 'sets');
+  const later = twoStep ? ch.filter((p) => p.v !== 'sets').length : 0;
+  if (twoStep) ch = ch.filter((p) => p.v === 'sets');
   const cfg = await adminConfig();
   const ok = ch.filter((p) => cfg.configured && cfg.configured[p.v]);
   const skip = ch.filter((p) => !(cfg.configured && cfg.configured[p.v]));
@@ -2596,27 +2613,54 @@ async function runPlanInAdmin() {
     $('pcProg').className = 'cm-status ' + cls;
     $('pcProg').innerHTML = `<h4>${head}</h4><div class="bar"><i class="${running && !ran ? 'ind' : ''}" style="width:${items.length ? Math.max(running ? 6 : 0, Math.round(ran / items.length * 100)) : 100}%"></i></div>
       <div class="msg2">${n} of ${items.length} merged${skip.length ? ` · ${skip.length} skipped` : ''} · <span class="ttime">⏱ ${runEnd ? 'took' : 'running'} ${dur((runEnd || Date.now()) - runStart)}</span>${n ? ` · avg ${dur(Object.values(took).reduce((a, b) => a + b, 0) / Object.keys(took).length)} each` : ''}</div>
-      <ol class="pc-list">${items.map((it, k) => `<li class="${st[k]}"><span class="ic">${{ wait: '○', run: '◌', done: '✓', fail: '✗', stop: '–', check: '⏳' }[st[k]]}</span> <b>${LBL[it.type]}</b> ${esc(title(it.p.v, it.p.other))} → ${esc(title(it.p.v, it.p.main))}${st[k] === 'run' ? ` <em>writing… ${dur(Date.now() - t0[k])}</em>` : took[k] != null ? ` <span class="tk">${dur(took[k])}</span>` : ''}${st[k] === 'run' ? '' : st[k] === 'fail' || st[k] === 'check' ? `<div class="why">${esc(why[k] || '')}</div>` : st[k] === 'stop' ? ' <em>not run</em>' : ''}</li>`).join('')}</ol>`;
+      <ol class="pc-list">${items.map((it, k) => `<li class="${st[k]}"><span class="ic">${{ wait: '○', run: '◌', done: '✓', fail: '✗', stop: '–', check: '⏳' }[st[k]]}</span> <b>${LBL[it.type]}</b> ${esc(title(it.p.v, it.p.other))} → ${esc(title(it.p.v, it.p.main))}${st[k] === 'run' ? ` <em>writing… ${dur(Date.now() - t0[k])}</em>` : took[k] != null ? ` <span class="tk">${dur(took[k])}</span>` : ''}${st[k] === 'run' ? '' : st[k] === 'fail' || st[k] === 'check' || (st[k] === 'done' && why[k]) ? `<div class="why${st[k] === 'done' ? ' ok' : ''}">${esc(why[k] || '')}</div>` : st[k] === 'stop' ? ' <em>not run</em>' : ''}</li>`).join('')}</ol>`;
     const ol2 = $('pcProg').querySelector('.pc-list'); if (ol2) ol2.scrollTop = keepScroll;
   };
   let done = 0, failed = null, stopAsked = false, timeouts = 0;
-  $('pcCancel').disabled = false; $('pcCancel').textContent = 'STOP AFTER THIS ONE';
+  $('pcParWrap').hidden = true;
+  $('pcCancel').disabled = false; $('pcCancel').textContent = 'STOP (FINISH ONES RUNNING)';
   $('pcCancel').onclick = () => { stopAsked = true; $('pcCancel').disabled = true; $('pcCancel').textContent = 'STOPPING…'; };
   const tick = setInterval(() => { if (!runEnd && lastHead) paint(); }, 1000);   // live timer
   const mark = (qid, patch) => { const qq = loadQueue(); const e = qq.find((x) => x.qid === qid); if (e) Object.assign(e, patch); saveQueue(qq); };
-  for (let k = 0; k < items.length; k++) {
+  // Faster: merges in the SAME level run a few at a time (levels still go in order: set → inserts → players → parallels).
+  // Two merges that share a record (same kept or same duplicate ID) never run at the same time.
+  const PAR = Math.max(1, Math.min(5, Number(localStorage.getItem('dupcheck:parallel') || 3)));
+  const busy = new Set();
+  const one = async (k) => {
     const it = items[k];
-    if (failed || stopAsked) { st[k] = 'stop'; mark(it.qid, { status: 'queued', error: stopAsked && !failed ? 'not run — you stopped the run' : 'not run — stopped at an earlier failure' }); continue; }
-    st[k] = 'run'; t0[k] = Date.now(); paint(`WRITING ${k + 1} OF ${items.length} TO ADMIN…`, 'run');
+    st[k] = 'run'; t0[k] = Date.now(); busy.add(it.fromId); busy.add(it.intoId);
+    paint(`WRITING ${st.filter((x) => x === 'run').length} AT ONCE · ${st.filter((x) => x === 'done' || x === 'fail' || x === 'check').length} OF ${items.length} DONE…`, 'run');
     try {
       await applyPlanNote(it.p);   // the note you picked (or the duplicate's, if the kept one has none) goes on the kept record first
       const d = await callAdmin(false, [it], { check: true });
       const r = (d.results || [])[0];
       took[k] = Date.now() - t0[k];
-      if (r && r.ok) { st[k] = 'done'; done++; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
+      if (r && r.ok && r.alreadyMerged) { st[k] = 'done'; done++; why[k] = 'already merged in admin (gone with the set) — skipped'; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '', note: 'already merged' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
+      else if (r && r.ok) { st[k] = 'done'; done++; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
       else if (r && r.timeout) { st[k] = 'check'; why[k] = r.error; timeouts++; mark(it.qid, { status: 'failed', error: r.error }); }   // admin may still finish it — keep going
-      else { const msg = r ? (r.error || `HTTP ${r.status} ${r.response || ''}`) : 'no result from admin'; st[k] = 'fail'; why[k] = msg; failed = { it, msg }; mark(it.qid, { status: 'failed', error: msg }); }
-    } catch (err) { took[k] = Date.now() - t0[k]; st[k] = 'fail'; why[k] = err.message; failed = { it, msg: err.message }; mark(it.qid, { status: 'failed', error: err.message }); }
+      else { const msg = r ? (r.error || `HTTP ${r.status} ${r.response || ''}`) : 'no result from admin'; st[k] = 'fail'; why[k] = msg; failed = failed || { it, msg }; mark(it.qid, { status: 'failed', error: msg }); }
+    } catch (err) { took[k] = Date.now() - t0[k]; st[k] = 'fail'; why[k] = err.message; failed = failed || { it, msg: err.message }; mark(it.qid, { status: 'failed', error: err.message }); }
+    busy.delete(it.fromId); busy.delete(it.intoId);
+    paint(`WRITING ${st.filter((x) => x === 'run').length} AT ONCE · ${st.filter((x) => x === 'done' || x === 'fail' || x === 'check').length} OF ${items.length} DONE…`, 'run');
+  };
+  for (const lvl of ['sets', 'inserts', 'players', 'parallels']) {
+    const idx = items.map((it, k) => (it.type === lvl ? k : -1)).filter((k) => k >= 0);
+    const waiting = idx.slice(), running = new Set();
+    while (waiting.length || running.size) {
+      if (failed || stopAsked) {   // stop starting new ones; let the ones in flight finish
+        waiting.splice(0).forEach((k) => { st[k] = 'stop'; mark(items[k].qid, { status: 'queued', error: stopAsked && !failed ? 'not run — you stopped the run' : 'not run — stopped at an earlier failure' }); });
+      }
+      while (waiting.length && running.size < PAR && !failed && !stopAsked) {
+        const n = waiting.findIndex((k) => !busy.has(items[k].fromId) && !busy.has(items[k].intoId));
+        if (n < 0) break;   // the next ones share a record with one in flight — wait for it
+        const k = waiting.splice(n, 1)[0];
+        const pr = one(k).finally(() => running.delete(pr)); running.add(pr);
+      }
+      if (running.size) await Promise.race(running); else if (waiting.length) await new Promise((z) => setTimeout(z, 50));
+    }
+    if (failed || stopAsked) {   // later levels don't start
+      items.forEach((it, k) => { if (st[k] === 'wait') { st[k] = 'stop'; mark(it.qid, { status: 'queued', error: stopAsked && !failed ? 'not run — you stopped the run' : 'not run — stopped at an earlier failure' }); } });
+    }
   }
   runEnd = Date.now(); clearInterval(tick);
   let head = failed ? `✗ STOPPED — ${done} OF ${items.length} MERGED` : stopAsked ? `■ STOPPED BY YOU — ${done} OF ${items.length} MERGED` : timeouts ? `⏳ ${done} OF ${items.length} MERGED — ${timeouts} TO CHECK` : `✓ ${done} OF ${items.length} MERGED IN ADMIN`;
@@ -2630,8 +2674,35 @@ async function runPlanInAdmin() {
   if (extra) $('pcProg').insertAdjacentHTML('beforeend', extra);
   $('pcCancel').disabled = false; $('pcCancel').textContent = 'CLOSE';
   $('pcCancel').onclick = () => { $('planConfirm').classList.remove('open'); plan.only = null; };
+  if (twoStep) {
+    const setOk = !failed && !timeouts && !stopAsked && done === items.length;
+    if (setOk) {
+      $('pcProg').insertAdjacentHTML('beforeend', `<div class="step2">STEP 1 OF 2 DONE — the set is merged, so the duplicate set's inserts, players and parallels now sit in the kept set.<br>
+        Loading fresh data… then <b>review what's left</b> and run step 2 (${later} merge${later > 1 ? 's' : ''} were picked).</div>`);
+      await refreshPlanData();
+      $('pcCancel').textContent = 'REVIEW STEP 2 →';
+      $('pcProg').insertAdjacentHTML('beforeend', `<div class="msg2" style="color:#39ff14">✓ Fresh data loaded: ${chosenPairs().length} of the picked merges are still needed${plan.goneAfterSet ? ` · ${plan.goneAfterSet} already handled by the set merge` : ''}. Metabase can run a few minutes behind admin — anything already merged is skipped safely.</div>`);
+    } else {
+      $('pcProg').insertAdjacentHTML('beforeend', `<div class="msg2" style="color:var(--p-yellow)">Step 2 (inserts, players, parallels) was NOT run. ${timeouts ? 'Wait for admin to finish the set merge, check it in admin, then REFRESH and run the rest.' : 'Fix the set merge first, then run the rest.'}</div>`);
+    }
+  }
   renderQueue(); renderPlan(); updateBadges();
   toast(failed ? `Merged ${done}, stopped at a failure` : `Merged ${done} in admin ✓`);
+}
+// After a set merge: reload the set + everything in it from Metabase and rebuild the plan (keeps your ticks + note picks)
+async function refreshPlanData() {
+  const before = new Set(chosenPairs().filter((p) => p.v !== 'sets').map((p) => p.id));
+  const code = plan.setMain.SET_ID, filters = code ? { set_id: code } : { set_contains: plan.setMain.SET_NAME };
+  await Promise.all(['inserts', 'players', 'parallels'].map(async (v) => {
+    const st = state[v];
+    try { st.rows = await fetchRows(v, filters); st.error = null; } catch (e) { st.error = e.message; }
+  }));
+  try { state.sets.rows = await fetchRows('sets', state.sets.filters || {}); } catch {}
+  buildPlanRows();
+  const still = new Set(chosenPairs().filter((p) => p.v !== 'sets').map((p) => p.id));
+  plan.goneAfterSet = [...before].filter((id) => !still.has(id)).length;
+  plan.step2 = true;
+  renderPlan(); updateBadges();
 }
 function applyMergeRows(v, gone, keep) {
   const k = state[v].rows.find((r) => rowId(v, r) === rowId(v, keep));

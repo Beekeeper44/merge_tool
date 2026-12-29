@@ -138,7 +138,7 @@ const BUILT_IN = {
   ],
 };
 // Read-only lookups used by DRY RUN to check both IDs in admin (GET, nothing changes)
-const READ = { parallels: `${API}/parallels/{id}` };
+const READ = { parallels: `${API}/parallels/{id}`, sets: `${API}/sets/{id}`, players: `${API}/card_types/{id}` };   // pre-merge checks (GET paths confirmed from admin's edit pages)
 // Reads used only to confirm a merge after admin times out (paths confirmed from admin's own edit pages)
 const VERIFY = { parallels: `${API}/parallels/{id}`, sets: `${API}/sets/{id}`, players: `${API}/card_types/{id}` };
 const TIMEOUT = new Set([502, 503, 504, 520, 522, 524]);
@@ -219,7 +219,8 @@ module.exports = async (req, res) => {
       if (r.status === 404) return { error: 'not found in admin' };
       if (!r.ok) return { error: `HTTP ${r.status}` };
       const d = await r.json();
-      return { name: d.name, total: d.total, status: d.status, mergerId: d.mergerId, suggestedMergeId: d.suggestedMergeId };
+      const o = d && d.data && !d.id ? d.data : d;
+      return { name: o.name || o.playerName, total: o.total, status: o.status, mergerId: o.mergerId, suggestedMergeId: o.suggestedMergeId };
     } catch (e) { return { error: String(e) }; }
   }
 
@@ -244,12 +245,15 @@ module.exports = async (req, res) => {
     if (!body.dryRun && body.check) {   // one call: check both in admin, then write
       const [main, dup] = await Promise.all([lookup(x.type, x.intoId), lookup(x.type, x.fromId)]);
       const problems = [];
+      ms.check = Date.now() - t0;
+      // Duplicate already gone (e.g. admin merged it as part of the set merge) → nothing to do, not a failure
+      if ((dup.error === 'not found in admin' || dup.status === 'archived' || dup.mergerId) && !main.error && main.status !== 'archived') {
+        results.push({ ...r, ok: true, alreadyMerged: true, check: { main, dup }, steps: ['duplicate already gone in admin — skipped'], ms }); continue;
+      }
       if (main.error) problems.push('main: ' + main.error);
       if (dup.error) problems.push('duplicate: ' + dup.error);
       if (main.status === 'archived') problems.push('main is archived');
-      if (dup.status === 'archived') problems.push('duplicate is already archived (merged?)');
-      if (main.mergerId) problems.push('main was already merged into another parallel');
-      ms.check = Date.now() - t0;
+      if (main.mergerId) problems.push('main was already merged into another record');
       if (problems.length) { results.push({ ...r, ok: false, checkFailed: true, check: { main, dup }, error: problems.join('; '), ms }); break; }
     }
     if (!haveAuth) { results.push({ ...r, ok: false, error: 'Admin is not connected: link SUPERTOKENS_CONNECTION_URI and SUPERTOKENS_API_KEY to this Vercel project (same as ORDER-BOT), then redeploy' }); break; }
