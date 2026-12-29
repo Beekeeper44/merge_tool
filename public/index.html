@@ -817,6 +817,11 @@
   .par-pick { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12.5px; color: #39ff14; }
   .par-pick[hidden] { display: none; }
   .par-pick select { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid #39ff14; background: #050a05; color: #fff; cursor: pointer; }
+  .cm-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 10px 0; padding: 10px 14px; border: 1.5px solid #ffd23f; border-radius: 12px; background: rgba(255,210,63,.07); font-size: 13.5px; }
+  .cm-note > b { color: #ffd23f; font-size: 11px; letter-spacing: 1.3px; }
+  .cm-note label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .cm-note input[type=radio] { accent-color: #39ff14; width: 16px; height: 16px; }
+  .cm-note input[type=text] { font: inherit; font-size: 13px; padding: 6px 9px; border-radius: 8px; border: 1px solid #ffd23f; background: #050a05; color: #fff; width: 220px; }
 </style>
 </head>
 <body>
@@ -1806,7 +1811,7 @@ function renderMergeCore() {
         </div>
         <div class="act">
           ${q ? `<span class="queued" style="font-size:14px">QUEUED ✓</span><button class="btn ghost small" data-unqueue="${esc(q.qid)}">UNDO</button>`
-              : blocked ? `<span class="why">${esc(blocked)}</span>`
+              : blocked ? `<span class="why">${esc(blocked)}</span>${isSuper() ? `<button class="btn small c-yellow bigm" data-mergeforce="${esc(id)}" title="Super admin: merge even though it's blocked — you pick the note in the next step">MERGE ANYWAY</button>` : '<span class="why" style="color:#ffd23f">Super admin can merge anyway</span>'}`
               : `<button class="btn purple bigm" data-mergeinto="${esc(id)}">MERGE INTO MAIN</button>`}
         </div>
       </div>`; }).join('')}</div>`;
@@ -1821,17 +1826,43 @@ function mergeFields(v, r) {
     .concat([['Cards', Number(r.CARD_COUNT || 0).toLocaleString()]]);
 }
 
-function askMerge(fromId) {
+function askMerge(fromId, force) {
   const v = mw.view, main = mw.main, dup = mw.cands.find((c) => rowId(v, c.r) === fromId).r;
   const why = blockReason(v, main, dup);
-  if (why) return toast('Can\'t merge: ' + why);
-  pending = { v, left: main, right: dup, into: 'left' };
-  cmReset(); adminWarm(); $('cmManual').innerHTML = '';
+  if (why && !(force && isSuper())) return toast('Can\'t merge: ' + why);
+  pending = { v, left: main, right: dup, into: 'left', override: why || '' };
+  cmReset(); adminWarm();
+  $('cmManual').innerHTML = why ? `<div class="cm-manual" style="border-color:#ffd23f;color:#ffd23f">⚠ OVERRIDE (super admin) — this pair is blocked: ${esc(why)}. Check both before merging.</div>` : '';
+  cmNotePicker();
   $('cmTitle').textContent = 'CONFIRM MERGE ' + TYPE_LABEL[v].toUpperCase();
   renderResult();
   $('confirm').classList.add('open');
 }
 
+// Confirm Merge: choose the note the kept record ends up with (sets + players can be written)
+function cmNotePicker() {
+  const { v, left, right } = pending;
+  const a = noteOf(left), b = noteOf(right);
+  pending.note = null;
+  if (!NOTE_COPY.has(v) || (a.toLowerCase() === b.toLowerCase() && !a)) { if (!NOTE_COPY.has(v) && a.toLowerCase() !== b.toLowerCase()) $('cmManual').insertAdjacentHTML('beforeend', `<div class="cm-note"><b>NOTE</b> The kept ${TYPE_LABEL[v].toLowerCase()} keeps its own note (${TYPE_LABEL[v].toLowerCase()} notes can't be written from Merge yet).</div>`); return; }
+  const opts = [];
+  if (a) opts.push(a); if (b && b.toLowerCase() !== a.toLowerCase()) opts.push(b);
+  pending.note = a || b || '';
+  $('cmManual').insertAdjacentHTML('beforeend', `<div class="cm-note"><b>NOTE AFTER MERGE</b>
+    ${opts.map((t, i) => `<label><input type="radio" name="cmNote" value="${esc(t)}" ${i === 0 ? 'checked' : ''}/> ${esc(t)}</label>`).join('')}
+    <label><input type="radio" name="cmNote" value="__typed" ${opts.length ? '' : 'checked'}/> type: <input type="text" id="cmNoteTxt" placeholder="new note" value="${opts.length ? '' : ''}" /></label>
+    <button type="button" class="copy-btn" data-cmnotename="${esc(rowName(v, left))}">⧉ USE NAME</button></div>`);
+}
+document.addEventListener('change', (e) => {
+  if (e.target.name === 'cmNote' && pending) pending.note = e.target.value === '__typed' ? ($('cmNoteTxt').value || '').trim() : e.target.value;
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'cmNoteTxt' && pending) { const r = document.querySelector('input[name=cmNote][value=__typed]'); if (r) r.checked = true; pending.note = e.target.value.trim(); }
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cmnotename]'); if (!b || !pending) return;
+  e.stopPropagation(); const t = $('cmNoteTxt'); t.value = b.dataset.cmnotename; const r = document.querySelector('input[name=cmNote][value=__typed]'); if (r) r.checked = true; pending.note = t.value;
+}, true);
 function pickCard(v, r, other, side) {
   const cfg = VIEWS[v];
   const fv = (x, f) => f === 'PARALLEL_TOTAL' ? (x[f] != null && x[f] !== '' ? '/' + x[f] : 'Not numbered') : f === 'BRAND' || f === 'CATEGORY' ? (prettyCat(x[f]) || '—') : (x[f] ?? '—');
@@ -1942,7 +1973,7 @@ async function confirmMerge(into) {
   }
 
   // Live write runs in the background (tray, bottom right) — keep working while admin finishes
-  bgMerge({ entry, v, gone, keep, groupKey: entry.groupKey });
+  bgMerge({ entry, v, gone, keep, groupKey: entry.groupKey, note: pending.note });
   cmFinish();
 }
 
@@ -1981,7 +2012,8 @@ async function bgMerge(job) {
   const mark = (patch) => { const qq = loadQueue(); const e = qq.find((x) => x.qid === job.entry.qid); if (e) Object.assign(e, patch); saveQueue(qq); };
   mark({ status: 'running', error: '' }); bgRender(); renderQueue && renderQueue();
   try {
-    if (needsNoteCopy(job.v, job.keep, job.gone)) await copyNoteToKeep(job.v, job.keep, job.gone);   // keep the note — copy it before the duplicate goes away
+    if (job.note != null && NOTE_COPY.has(job.v)) { if (job.note.trim() && job.note.trim() !== noteOf(job.keep)) await copyNoteToKeep(job.v, job.keep, job.gone, job.note.trim(), true); }   // the note you picked goes on the kept record first
+    else if (needsNoteCopy(job.v, job.keep, job.gone)) await copyNoteToKeep(job.v, job.keep, job.gone);   // keep the note — copy it before the duplicate goes away
     const d = await callAdmin(false, [{ qid: job.entry.qid, type: job.v, fromId: job.entry.fromId, intoId: job.entry.intoId, order: 1 }], { check: true });
     const r = d.results[0]; job.ms = r && r.ms;
     if (!r || !r.ok) throw new Error((r && (r.error || `HTTP ${r.status} ${r.response || ''}`)) || 'Admin did not answer');
@@ -2239,6 +2271,8 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'toPlan') { openPlan(mw.groupKey); return; }
   const ro = e.target.closest('[data-relopen]');
   if (ro) { const [v, ...k] = ro.dataset.relopen.split('|'); openRelated(v, k.join('|')); return; }
+  const mf = e.target.closest('[data-mergeforce]');
+  if (mf) { askMerge(mf.dataset.mergeforce, true); return; }
   const mi = e.target.closest('[data-mergeinto]');
   if (mi) { askMerge(mi.dataset.mergeinto); return; }
   const un = e.target.closest('[data-unqueue]');
@@ -2959,6 +2993,7 @@ function openConfirmPair(v, keep, other, why) {
   cmReset(); adminWarm();
   $('cmTitle').textContent = 'CONFIRM MANUAL MERGE ' + TYPE_LABEL[v].toUpperCase();
   $('cmManual').innerHTML = `<div class="cm-manual">★ Manual merge (super admin)${why ? ` — these are <b>not</b> flagged as duplicates: ${esc(why)}. Check both before merging.` : '.'}</div>`;
+  cmNotePicker();
   renderResult();
   $('confirm').classList.add('open');
 }
