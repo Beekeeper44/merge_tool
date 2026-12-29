@@ -805,6 +805,8 @@
   .pnote-edit { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 4px 38px; padding: 10px 12px; border: 1.5px dashed #ffd23f; border-radius: 10px; background: rgba(255,210,63,.06); }
   .pnote-edit span { font-size: 12px; color: #ffd23f; }
   .pnote-edit input { flex: 1; min-width: 240px; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid #ffd23f; background: #050a05; color: #fff; }
+  .ptile .pnm b { display: inline !important; }
+  .nm-copy { font-size: 10px !important; padding: 1px 8px !important; margin-left: 8px !important; }
 </style>
 </head>
 <body>
@@ -2391,7 +2393,7 @@ function planTile(v, r, o, keep, blocked, p, i) {
   }).join('')}</div>` : '';
   return `<div class="ptile ${keep ? 'k' : 'm'}">
     <div class="ph">${keep ? 'KEEP' : 'MERGE IN — GOES AWAY'}</div>
-    <div class="pb"><div class="pimg">${thumbHtml(r)}</div><div class="pnm"><b>${esc(title(v, r))}</b><small class="${blocked ? 'bad' : ''}">${esc(sub(v, r))}</small>${idLine(v, r)}${keep && r.FIND_MERGE_URL ? `<small><a href="${esc(r.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge in admin ↗</a></small>` : ''}${v === 'parallels' ? tcgBadges(r) : ''}</div></div>
+    <div class="pb"><div class="pimg">${thumbHtml(r)}</div><div class="pnm"><b>${esc(title(v, r))}</b><button type="button" class="copy-btn nm-copy" data-copy="${esc(rowName(v, r))}" title="Copy the name">⧉ COPY</button><small class="${blocked ? 'bad' : ''}">${esc(sub(v, r))}</small>${idLine(v, r)}${keep && r.FIND_MERGE_URL ? `<small><a href="${esc(r.FIND_MERGE_URL)}" target="_blank" rel="noopener">Find merge in admin ↗</a></small>` : ''}${v === 'parallels' ? tcgBadges(r) : ''}</div></div>
     ${attrs}
     <div class="pnote${n ? ' has' : ''}${can ? ' pickable' : ''}${picked ? ' picked' : ''}${pick && !picked ? ' unpicked' : ''}"${can ? ` data-pickn="${v}|${i}|${keep ? 'k' : 'm'}" title="${picked ? 'Click again to undo' : 'Keep this note after the merge'}"` : ''}>
       <i>NOTE${nd && !pick ? ' ≠' : ''}</i> ${n ? esc(n) : 'no note'}${can ? `<span class="pk">${picked ? '✓ USING THIS' : 'USE THIS NOTE'}</span>` : ''}
@@ -2442,7 +2444,7 @@ function renderPlan() {
           <button class="btn ghost small" type="button" data-cmp="${v}|${i}">${open ? 'CLOSE ▴' : 'COMPARE ▾'}</button>
         </div>
         ${planTile(v, p.other, p.main, false, p.blocked, p, i)}
-      </div>${plan.noteEdit === `${v}|${i}` ? `<div class="pnote-edit"><span>Note for the kept ${v === 'sets' ? 'set' : 'player'} after the merge:</span><input type="text" id="noteEditIn" value="${esc(finalNote(p))}" maxlength="500" /><button class="btn small primary" type="button" data-notesave="${v}|${i}">USE</button><button class="btn ghost small" type="button" data-notecancel="1">CANCEL</button></div>` : ''}${open ? compareHtml(p) : ''}`;
+      </div>${plan.noteEdit === `${v}|${i}` ? `<div class="pnote-edit"><span>Note for the kept ${v === 'sets' ? 'set' : 'player'} after the merge:</span><input type="text" id="noteEditIn" value="${esc(finalNote(p))}" maxlength="500" /><button class="btn small c-yellow" type="button" data-notename="${esc(rowName(v, p.main))}" title="Put the name in the box">⧉ USE NAME</button><button class="btn small primary" type="button" data-notesave="${v}|${i}">USE</button><button class="btn ghost small" type="button" data-notecancel="1">CANCEL</button></div>` : ''}${open ? compareHtml(p) : ''}`;
     });
     html += '</div>';
   });
@@ -2497,6 +2499,8 @@ $('planBody').addEventListener('click', (e) => {
     p.checked = true; plan.noteEdit = null; renderPlan(); return;
   }
   if (e.target.closest('[data-notecancel]')) { plan.noteEdit = null; renderPlan(); return; }
+  const nn = e.target.closest('[data-notename]');
+  if (nn) { const x = $('noteEditIn'); x.value = nn.dataset.notename; x.focus(); return; }
   if (e.target.closest('.pnote-edit')) return;
   const sa = e.target.closest('[data-selall]');
   if (sa) { plan.rows[sa.dataset.selall].forEach((p) => { if (!p.blocked) p.checked = true; }); renderPlan(); return; }
