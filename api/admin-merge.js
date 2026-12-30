@@ -220,7 +220,8 @@ module.exports = async (req, res) => {
       if (!r.ok) return { error: `HTTP ${r.status}` };
       const d = await r.json();
       const o = d && d.data && !d.id ? d.data : d;
-      return { name: o.name || o.playerName, total: o.total, status: o.status, mergerId: o.mergerId, suggestedMergeId: o.suggestedMergeId };
+      const into = o.mergerId || o.mergedIntoId || o.mergedToId || o.mergeIntoId || (o.mergedInto && o.mergedInto.id) || (o.merger && o.merger.id) || null;
+      return { name: o.name || o.playerName, total: o.total, status: o.status, mergerId: into, suggestedMergeId: o.suggestedMergeId };
     } catch (e) { return { error: String(e) }; }
   }
 
@@ -243,17 +244,28 @@ module.exports = async (req, res) => {
       continue;
     }
     if (!body.dryRun && body.check) {   // one call: check both in admin, then write
-      const [main, dup] = await Promise.all([lookup(x.type, x.intoId), lookup(x.type, x.fromId)]);
+      let [main, dup] = await Promise.all([lookup(x.type, x.intoId), lookup(x.type, x.fromId)]);
       const problems = [];
       ms.check = Date.now() - t0;
       // Duplicate already gone (e.g. admin merged it as part of the set merge) → nothing to do, not a failure
       if ((dup.error === 'not found in admin' || dup.status === 'archived' || dup.mergerId) && !main.error && main.status !== 'archived') {
         results.push({ ...r, ok: true, alreadyMerged: true, check: { main, dup }, steps: ['duplicate already gone in admin — skipped'], ms }); continue;
       }
+      // Kept record was itself merged away earlier (a chain: A→B then B→C) → follow it to where it lives now and merge into that
+      let live = main, hops = [];
+      while (!live.error && (live.mergerId || live.status === 'archived') && live.mergerId && hops.length < 5 && !hops.includes(live.mergerId)) {
+        hops.push(live.mergerId); live = await lookup(x.type, live.mergerId);
+      }
+      if (hops.length && !live.error && live.status !== 'archived' && !live.mergerId) {
+        const to = hops[hops.length - 1];
+        if (to === x.fromId) { results.push({ ...r, ok: true, alreadyMerged: true, check: { main, dup }, steps: ['kept record was merged into the duplicate already — nothing to do'], ms }); continue; }
+        ctx.intoId = to; r.retargeted = { from: x.intoId, to, name: live.name }; main = live;
+        if (dup.error === 'not found in admin' || dup.status === 'archived' || dup.mergerId) { results.push({ ...r, ok: true, alreadyMerged: true, check: { main, dup }, steps: ['duplicate already gone in admin — skipped'], ms }); continue; }
+      } else if (!main.error && (main.status === 'archived' || main.mergerId)) {
+        results.push({ ...r, ok: false, mainGone: true, check: { main, dup }, error: `kept record is already ${main.mergerId ? 'merged into another record' : 'archived'} in admin${hops.length ? ' and its new home could not be found' : ''} — check it in admin, then pick the live one as KEEP`, ms }); continue;
+      }
       if (main.error) problems.push('main: ' + main.error);
       if (dup.error) problems.push('duplicate: ' + dup.error);
-      if (main.status === 'archived') problems.push('main is archived');
-      if (main.mergerId) problems.push('main was already merged into another record');
       if (problems.length) { results.push({ ...r, ok: false, checkFailed: true, check: { main, dup }, error: problems.join('; '), ms }); break; }
     }
     if (!haveAuth) { results.push({ ...r, ok: false, error: 'Admin is not connected: link SUPERTOKENS_CONNECTION_URI and SUPERTOKENS_API_KEY to this Vercel project (same as ORDER-BOT), then redeploy' }); break; }

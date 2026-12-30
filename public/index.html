@@ -997,7 +997,9 @@
     <div class="note" style="margin-top:10px"><span id="pcOrder">Runs top-down: set → inserts → players → parallels.</span> Type <b id="pcCode"></b> <button type="button" class="copy-btn" data-copy-target="pcCode" title="Copy">⧉ COPY</button> to confirm.</div>
     <input type="text" id="pcInput" name="merge-confirm" style="width:100%;margin-top:8px" placeholder="Type the Set ID" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" />
     <label class="par-pick" id="pcParWrap">Run at once (per level)
-      <select id="pcPar"><option value="1">1 — one by one</option><option value="2">2</option><option value="3">3 (default)</option><option value="5">5</option></select></label>
+      <select id="pcPar"><option value="1">1 — one by one</option><option value="3">3</option><option value="5">5 (default)</option><option value="8">8</option><option value="10">10</option></select></label>
+    <label class="par-pick" id="pcModeWrap">Levels
+      <select id="pcMode"><option value="safe">one after another (safe)</option><option value="fast">inserts + players + parallels together (fastest)</option></select></label>
     <div id="pcProg" class="cm-status run" hidden></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
       <button class="btn ghost" id="pcCancel" type="button">CANCEL</button>
@@ -2582,9 +2584,9 @@ function openPlanConfirm(only) {
   $('pcWhere').textContent = plan.live ? ' IN ADMIN' : '';
   $('pcOk').textContent = plan.live ? 'RUN IN ADMIN' : 'QUEUE MERGES';
   $('pcOk').classList.toggle('c-red', plan.live); $('pcOk').classList.toggle('purple', !plan.live);
-  if (plan.live) $('pcOrder').textContent = (only ? `Only ${PLAN_NAME[only].toLowerCase()}. ` : 'Runs set → inserts → players → parallels, ') + '' + `${Number(localStorage.getItem('dupcheck:parallel') || 3)} at a time within each level, stops at the first failure. Changes live admin data.`;
+  if (plan.live) $('pcOrder').textContent = (only ? `Only ${PLAN_NAME[only].toLowerCase()}. ` : runMode() === 'fast' ? 'Runs the set first, then inserts + players + parallels together, ' : 'Runs set → inserts → players → parallels, ') + '' + `${Number(localStorage.getItem('dupcheck:parallel') || 5)} at a time${runMode() === 'fast' ? '' : ' within each level'}, stops at the first failure. Changes live admin data.`;
   if (plan.live && !only && ch.some((p) => p.v === 'sets') && ch.some((p) => p.v !== 'sets')) $('pcOrder').textContent = `STEP 1 OF 2: only the set merge runs now. Then fresh data loads and you review the other ${ch.filter((p) => p.v !== 'sets').length} before step 2. Changes live admin data.`;
-  $('pcPar').value = String(Number(localStorage.getItem('dupcheck:parallel') || 3)); $('pcParWrap').hidden = !plan.live;
+  $('pcPar').value = String(Number(localStorage.getItem('dupcheck:parallel') || 5)); $('pcParWrap').hidden = !plan.live; $('pcMode').value = runMode(); $('pcModeWrap').hidden = !plan.live;
   $('pcProg').hidden = true; $('pcInput').style.display = ''; $('pcCancel').textContent = 'CANCEL'; $('pcCancel').disabled = false;
   $('pcInput').value = ''; $('pcOk').disabled = true; $('pcOk').style.display = '';
   $('planConfirm').classList.add('open');
@@ -2592,6 +2594,8 @@ function openPlanConfirm(only) {
 }
 $('planQueue').onclick = () => openPlanConfirm(null);
 $('planBody').addEventListener('click', (e) => { const b = e.target.closest('[data-secmerge]'); if (b && !b.disabled) openPlanConfirm(b.dataset.secmerge); });
+function runMode() { try { return localStorage.getItem('dupcheck:runmode') === 'fast' ? 'fast' : 'safe'; } catch { return 'safe'; } }
+$('pcMode').addEventListener('change', () => { try { localStorage.setItem('dupcheck:runmode', $('pcMode').value); } catch {} const o = $('pcOrder').textContent; $('pcOrder').textContent = o.replace(/^(Runs set → inserts → players → parallels, |Runs the set first, then inserts \+ players \+ parallels together, )/, $('pcMode').value === 'fast' ? 'Runs the set first, then inserts + players + parallels together, ' : 'Runs set → inserts → players → parallels, ').replace(/ at a time( within each level)?,/, $('pcMode').value === 'fast' ? ' at a time,' : ' at a time within each level,'); });
 $('pcPar').addEventListener('change', () => { try { localStorage.setItem('dupcheck:parallel', $('pcPar').value); } catch {} const o = $('pcOrder').textContent; $('pcOrder').textContent = o.replace(/\d+ at a time/, `${$('pcPar').value} at a time`); });
 $('pcInput').addEventListener('input', () => { $('pcOk').disabled = $('pcInput').value.trim().toUpperCase() !== String($('pcCode').textContent).trim().toUpperCase(); });
 $('pcCancel').onclick = () => { $('planConfirm').classList.remove('open'); plan.only = null; };
@@ -2655,15 +2659,15 @@ async function runPlanInAdmin() {
     const ol2 = $('pcProg').querySelector('.pc-list'); if (ol2) ol2.scrollTop = keepScroll;
   };
   let done = 0, failed = null, stopAsked = false, timeouts = 0;
-  $('pcParWrap').hidden = true;
+  $('pcParWrap').hidden = true; $('pcModeWrap').hidden = true;
   $('pcCancel').disabled = false; $('pcCancel').textContent = 'STOP (FINISH ONES RUNNING)';
   $('pcCancel').onclick = () => { stopAsked = true; $('pcCancel').disabled = true; $('pcCancel').textContent = 'STOPPING…'; };
   const tick = setInterval(() => { if (!runEnd && lastHead) paint(); }, 1000);   // live timer
   const mark = (qid, patch) => { const qq = loadQueue(); const e = qq.find((x) => x.qid === qid); if (e) Object.assign(e, patch); saveQueue(qq); };
   // Faster: merges in the SAME level run a few at a time (levels still go in order: set → inserts → players → parallels).
   // Two merges that share a record (same kept or same duplicate ID) never run at the same time.
-  const PAR = Math.max(1, Math.min(5, Number(localStorage.getItem('dupcheck:parallel') || 3)));
-  const busy = new Set();
+  const PAR = Math.max(1, Math.min(10, Number(localStorage.getItem('dupcheck:parallel') || 5)));
+  const busy = new Set(); let goneN = 0;
   const one = async (k) => {
     const it = items[k];
     st[k] = 'run'; t0[k] = Date.now(); busy.add(it.fromId); busy.add(it.intoId);
@@ -2674,6 +2678,8 @@ async function runPlanInAdmin() {
       const r = (d.results || [])[0];
       took[k] = Date.now() - t0[k];
       if (r && r.ok && r.alreadyMerged) { st[k] = 'done'; done++; why[k] = 'already merged in admin (gone with the set) — skipped'; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '', note: 'already merged' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
+      else if (r && r.ok && r.retargeted) { st[k] = 'done'; done++; why[k] = `kept record had already been merged — merged into its new home${r.retargeted.name ? ' (' + r.retargeted.name + ')' : ''} instead`; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
+      else if (r && r.mainGone) { st[k] = 'check'; why[k] = r.error; timeouts++; goneN++; mark(it.qid, { status: 'failed', error: r.error }); }   // not a stopper — the rest keep going
       else if (r && r.ok) { st[k] = 'done'; done++; mark(it.qid, { status: 'done', viaApi: true, doneAt: new Date().toISOString(), error: '' }); applyMergeRows(it.p.v, it.p.other, it.p.main); }
       else if (r && r.timeout) { st[k] = 'check'; why[k] = r.error; timeouts++; mark(it.qid, { status: 'failed', error: r.error }); }   // admin may still finish it — keep going
       else { const msg = r ? (r.error || `HTTP ${r.status} ${r.response || ''}`) : 'no result from admin'; st[k] = 'fail'; why[k] = msg; failed = failed || { it, msg }; mark(it.qid, { status: 'failed', error: msg }); }
@@ -2681,8 +2687,10 @@ async function runPlanInAdmin() {
     busy.delete(it.fromId); busy.delete(it.intoId);
     paint(`WRITING ${st.filter((x) => x === 'run').length} AT ONCE · ${st.filter((x) => x === 'done' || x === 'fail' || x === 'check').length} OF ${items.length} DONE…`, 'run');
   };
-  for (const lvl of ['sets', 'inserts', 'players', 'parallels']) {
-    const idx = items.map((it, k) => (it.type === lvl ? k : -1)).filter((k) => k >= 0);
+  // safe: one level at a time · fast: set alone first, then inserts + players + parallels share one pool
+  const groups = runMode() === 'fast' ? [['sets'], ['inserts', 'players', 'parallels']] : [['sets'], ['inserts'], ['players'], ['parallels']];
+  for (const grp of groups) {
+    const idx = items.map((it, k) => (grp.includes(it.type) ? k : -1)).filter((k) => k >= 0);
     const waiting = idx.slice(), running = new Set();
     while (waiting.length || running.size) {
       if (failed || stopAsked) {   // stop starting new ones; let the ones in flight finish
@@ -2704,7 +2712,8 @@ async function runPlanInAdmin() {
   let head = failed ? `✗ STOPPED — ${done} OF ${items.length} MERGED` : stopAsked ? `■ STOPPED BY YOU — ${done} OF ${items.length} MERGED` : timeouts ? `⏳ ${done} OF ${items.length} MERGED — ${timeouts} TO CHECK` : `✓ ${done} OF ${items.length} MERGED IN ADMIN`;
   head += ` · ${dur(runEnd - runStart)}`;
   paint(head, failed ? 'bad' : stopAsked || timeouts ? 'run' : 'ok');
-  if (timeouts) $('pcProg').insertAdjacentHTML('beforeend', `<div class="msg2" style="color:var(--p-yellow)">⏳ ${timeouts} merge${timeouts > 1 ? 's' : ''} timed out at Cloudflare (admin was still working). Check ${timeouts > 1 ? 'them' : 'it'} in admin — if the duplicate is gone, it merged; otherwise retry from the Merge queue.</div>`);
+  if (goneN) $('pcProg').insertAdjacentHTML('beforeend', `<div class="msg2" style="color:var(--p-yellow)">⏳ ${goneN} merge${goneN > 1 ? 's' : ''} skipped — the KEEP record is already archived/merged in admin. Pick the live record as KEEP and run ${goneN > 1 ? 'them' : 'it'} again from the Merge queue.</div>`);
+  if (timeouts - goneN) $('pcProg').insertAdjacentHTML('beforeend', `<div class="msg2" style="color:var(--p-yellow)">⏳ ${timeouts - goneN} merge${timeouts - goneN > 1 ? 's' : ''} timed out at Cloudflare (admin was still working). Check ${timeouts > 1 ? 'them' : 'it'} in admin — if the duplicate is gone, it merged; otherwise retry from the Merge queue.</div>`);
   if (stopAsked && !failed) $('pcProg').insertAdjacentHTML('beforeend', `<div class="msg2">You stopped the run. The merges not run are in the Merge queue.</div>`);
   let extra = '';
   if (failed) extra += `<div class="msg2">Stopped at the failed merge. The rest were not run — they're in the Merge queue to retry.</div>`;
